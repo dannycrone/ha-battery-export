@@ -76,7 +76,9 @@ def decide(now, s, telemetry, *, manual_end=0, event=None, override_end=0,
         hours = 0
     demand_kw = s['household_kw']
     winter = s['winter_multiplier'] if now.month in (10,11,12,1,2,3) else 1
-    if s['dynamic_reserve'] and history_forecast:
+    if cheap:
+        demand_kwh=0
+    elif s['dynamic_reserve'] and history_forecast:
         # Forecast total remaining observed household energy, not instantaneous
         # power extrapolated throughout the evening. Historical spread is safety.
         demand_kwh = history_forecast['required_kwh'] * winter / eta
@@ -110,6 +112,15 @@ def decide(now, s, telemetry, *, manual_end=0, event=None, override_end=0,
     if override_end > ts:
         reserve = max(reserve, s['override_reserve'])
     reserve = min(100, max(reserve, s['final_soc']))
+    # No-export projection is distinct from the risk-adjusted dispatch reserve.
+    # Keep the minimum only once. A below-floor result means later grid supply,
+    # not permission to discharge through the inverter minimum.
+    expected_ac=0 if cheap else history_forecast.get('expected_net_kwh',history_forecast['expected_kwh']) if s['dynamic_reserve'] and history_forecast else demand_kw*hours
+    expected_household=0 if cheap else history_forecast['expected_kwh'] if s['dynamic_reserve'] and history_forecast else demand_kw*hours
+    expected_battery=expected_ac*winter/eta
+    minimum_kwh=cap*max(10,s['normal_reserve'])/100
+    stored=soc*cap/100
+    expected_end=min(cap,stored-expected_battery)
     available = max(0., (soc-reserve)*cap/100)
     budget = max(0., s['energy_target']-budget_used) if s['energy_target'] > 0 else float('inf')
     # Conservative worst-case battery drain includes losses at full 12 kW.
@@ -126,6 +137,14 @@ def decide(now, s, telemetry, *, manual_end=0, event=None, override_end=0,
                margin_p=s['export_price']-s['night_price']/eta-s['wear_cost'],
                estimated_net_export_kw=round(export_kw,2), command_minutes=max(0,minutes),
                household_forecast=history_forecast,
+               cheap_window_active=bool(cheap),expected_household_kwh=round(expected_household*winter,3),
+               energy_above_minimum_kwh=round(max(0,stored-minimum_kwh),3),
+               expected_remaining_battery_kwh=round(expected_battery,3),
+               expected_stored_at_cheap_kwh=round(max(minimum_kwh,expected_end),3),
+               expected_above_minimum_at_cheap_kwh=round(max(0,expected_end-minimum_kwh),3),
+               expected_grid_supply_kwh=round(max(0,minimum_kwh-expected_end)*eta,3),
+               reserve_shortfall_kwh=round(max(0,cap*reserve/100-stored),3),
+               projection_assumption='No further export or charging; forecast household demand excludes EV; inverter minimum retained',
                household_reserve_soc=round(min(100,normal_reserve),2),
                event_spending_household=event_economic,event_margin_p=round(event_margin,3),
                event_total_export_price_p=s.get('event_reward',0)+s.get('event_export_price',s['export_price']),

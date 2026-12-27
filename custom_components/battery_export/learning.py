@@ -131,7 +131,16 @@ def window_prediction(model,rows,now,settings,historical,percentile_choice,live_
     if len(residuals)<14: return None
     family='1.5.0' if model.get('ml') and all(r.get('model_family')=='1.5.0' for r,f in parts) else '1.3.0'
     live=[x for x in live_scores if x.get('valid') and x.get('cheap_start')==settings['cheap_start'] and x.get('family','1.3.0')==family]
-    live_errors=[x['actual']-x['expected'] for x in live]
+    # A 17:00 forecast miss is not a 23:00 remaining-hour error. Only compare
+    # forward windows with the same local start and elapsed duration; old
+    # scores without this metadata remain evidence, not an all-evening buffer.
+    duration=(end-start)/3600
+    minute=now.hour*60+now.minute+now.second/60
+    matched_live=[x for x in live if isinstance(x.get('remaining_hours'),(int,float))
+        and isinstance(x.get('local_start_minute'),(int,float))
+        and abs(x['remaining_hours']-duration)<=.25
+        and min(abs(x['local_start_minute']-minute),1440-abs(x['local_start_minute']-minute))<=15]
+    live_errors=[x['actual']-x['expected'] for x in matched_live]
     band=max(0,percentile(residuals,percentile_choice),percentile(live_errors,percentile_choice) if live_errors else 0)
     from .seasonal import matched_window_band
     similar_band=matched_window_band(rows,parts,expected,percentile_choice)
@@ -154,12 +163,25 @@ def window_prediction(model,rows,now,settings,historical,percentile_choice,live_
     candidate=peak+band
     graduated=len({x['day'] for x in live})>=14 and model['validation']['improves']
     if ml:graduated=len({x['day'] for x in live})>=14 and calibrated is not None and not ml.get('source_inconsistencies',0) and ml.get('source_audit_passed',False) and ml['calibration']['selected_house_mae_kwh']<=ml['calibration']['baseline_house_mae_kwh']
-    required=max(candidate,historical['required_kwh']) if not graduated else candidate
+    # Audited, chronologically calibrated metered models already include a
+    # remaining-window error quantile. Do not add an unrelated raw-demand
+    # quantile from colder evenings on top. Live qualification is reported
+    # honestly and continues; missing/audit-failed models keep the fallback.
+    rolling_calibrated=bool(ml and calibrated and calibrated['days']>=10
+        and ml.get('calibration',{}).get('days',0)>=14
+        and not ml.get('source_inconsistencies',0) and ml.get('source_audit_passed',False)
+        and ml['calibration']['selected_house_mae_kwh']<=ml['calibration']['baseline_house_mae_kwh'])
+    keep_historical_floor=not (graduated or rolling_calibrated) or settings.get('protect_tonight',False)
+    required=max(candidate,historical['required_kwh']) if keep_historical_floor else candidate
     outside=any(r['temperature']<model['temp_min']-1 or r['temperature']>model['temp_max']+1 for r,f in parts)
     return dict(historical,expected_kwh=round(expected,3),required_kwh=round(required,3),
         uncertainty_kwh=round(max(0,required-expected),3),model_uncertainty_kwh=round(band,3),
         historical_floor_uplift_kwh=round(max(0,required-candidate),3),
         candidate_required_kwh=round(candidate,3),calibration_window=calibrated,
+        expected_net_kwh=round(cumulative,3),expected_peak_deficit_kwh=round(peak,3),
+        historical_reference_kwh=historical['required_kwh'],
+        reserve_policy='rolling_calibrated' if rolling_calibrated and not keep_historical_floor else 'historical_safety_floor' if keep_historical_floor else 'rolling_live_validated',
+        matching_live_windows=len(matched_live),remaining_hours=round(duration,3),
         prediction_engine='Metered nonlinear/weekday model' if ml else 'Similar-day statistical model',
         component_targets='Same measured household/ASHP hours' if ml else 'Mixed historical ASHP coverage',
         heating_kwh=round(heat,3),
@@ -168,7 +190,7 @@ def window_prediction(model,rows,now,settings,historical,percentile_choice,live_
         weather_min_c=round(min(r['temperature'] for r,f in parts),1),
         weather_max_c=round(max(r['temperature'] for r,f in parts),1),
         weather_out_of_range=outside,live_validation_days=len({x['day'] for x in live}),
-        learning_mode=('Metered model active' if ml else 'Weather model active') if graduated else ('Metered model with temporary validation floor' if ml else 'Learning with historical safety floor'),
+        learning_mode=('Rolling calibrated model; live validation building' if not graduated else 'Rolling calibrated model; live validated') if rolling_calibrated and not keep_historical_floor else ('Metered model active' if ml else 'Weather model active') if graduated and not keep_historical_floor else ('Metered model with historical safety floor' if ml else 'Learning with historical safety floor'),
         solar_learning_days=len(sun_days),model_validation=model['validation'],
         similar_days=parts[0][0].get('similar_days',[]),
         effective_similar_days=min((r.get('effective_similar_days',0) for r,f in parts),default=0),

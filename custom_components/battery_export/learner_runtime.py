@@ -88,7 +88,8 @@ class Learner:
                 if int(ts) not in load: valid=False;break
                 total+=load[int(ts)]*f
             self.live_scores.append(dict(day=key,actual=round(total,3),expected=w['expected'],
-                valid=valid,cheap_start=w['cheap_start'],family=w.get('family','1.3.0')))
+                valid=valid,cheap_start=w['cheap_start'],family=w.get('family','1.3.0'),
+                remaining_hours=w.get('remaining_hours'),local_start_minute=w.get('local_start_minute')))
             del self.windows[key]
         self.model=model
         c.add_log(f'Weather learning updated: {model["hours_count"]} matched hours; {len(self.live_scores)} forward windows scored')
@@ -184,7 +185,8 @@ class Learner:
                     for r in rows:
                         f=max(0,min(end,r['ts']+3600)-max(now.timestamp(),r['ts']))/3600
                         if f:parts.append((r['ts'],f))
-                    self.windows[key]=dict(end=end,parts=parts,expected=result['expected_kwh'],cheap_start=self.ctrl.settings['cheap_start'],family='1.5.0' if result.get('prediction_engine')=='Metered nonlinear/weekday model' else '1.3.0')
+                    self.windows[key]=dict(end=end,parts=parts,expected=result['expected_kwh'],cheap_start=self.ctrl.settings['cheap_start'],family='1.5.0' if result.get('prediction_engine')=='Metered nonlinear/weekday model' else '1.3.0',
+                        remaining_hours=round((end-now.timestamp())/3600,3),local_start_minute=current+now.second/60)
                     self.ctrl.store.async_delay_save(self.ctrl.data,30)
             return result or historical
         except Exception as err:
