@@ -1,7 +1,7 @@
 {
   "domain": "battery_export",
   "name": "Hanchu Battery Export Controller",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "documentation": "https://github.com/dannycrone/ha-battery-export",
   "codeowners": [],
   "dependencies": [

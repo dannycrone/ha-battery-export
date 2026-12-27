@@ -11,7 +11,7 @@ class BatteryExportSetup extends HTMLElement {
   async install(){
     if(this.busy||!this._hass)return;this.busy=true;this.message='';this.render();
     try{
-      const h=this._hass,base='/battery_export_static/battery-export-cards.js',url=base+'?v=1.6.0';
+      const h=this._hass,base='/battery_export_static/battery-export-cards.js',url=base+'?v=1.6.1';
       const resources=await h.callWS({type:'lovelace/resources/list'}),resource=resources.find(r=>r.url.split('?')[0]===base);
       if(!resource)await h.callWS({type:'lovelace/resources/create',url,res_type:'module'});
       else if(resource.url!==url)await h.callWS({type:'lovelace/resources/update',resource_id:resource.id,url,res_type:'module'});

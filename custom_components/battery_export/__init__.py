@@ -63,6 +63,19 @@ async def async_setup_entry(hass, entry):
         from homeassistant.components.http import StaticPathConfig
         await hass.http.async_register_static_paths([StaticPathConfig('/battery_export_static',str(Path(__file__).parent/'frontend'),False)])
         hass.data[DOMAIN+'_static']=True
+    # Update only this integration's existing resource after a Marketplace upgrade.
+    # Native collection APIs preserve all unrelated resources and dashboard edits.
+    try:
+        from homeassistant.components.lovelace import LOVELACE_DATA
+        ll=hass.data.get(LOVELACE_DATA)
+        if ll and ll.resource_mode=='storage':
+            await ll.resources.async_get_info()
+            for item in ll.resources.async_items():
+                url='/battery_export_static/battery-export-cards.js?v='+VERSION
+                if item['url'].split('?')[0]=='/battery_export_static/battery-export-cards.js' and item['url']!=url:
+                    await ll.resources.async_update_item(item['id'],{'url':url,'res_type':'module'})
+    except Exception as err:
+        _LOGGER.warning('Battery dashboard resource update failed: %s',err)
     if not hass.data.get(DOMAIN+'_setup_panel'):
         from homeassistant.components.panel_custom import async_register_panel
         await async_register_panel(hass,frontend_url_path='battery-export-setup',

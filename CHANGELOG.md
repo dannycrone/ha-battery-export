@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1
+
+- Put energy above the minimum inside the battery bar, without a badge or an extra card.
+- Label the orange marker with both protected kWh and percent of full capacity.
+- Distinguish expected household use from the conservative reserve; show conversion allowance.
+- Refresh the integration-owned card resource through native HA APIs on upgrade.
+- Forecast, reserve settings, dispatch safety and inverter controls are unchanged.
+
 ## 1.6.0
 
 - Four simplified main tabs and separate detail pages, with independent cards.
