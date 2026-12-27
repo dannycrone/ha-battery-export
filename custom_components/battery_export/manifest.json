@@ -1,0 +1,24 @@
+{
+  "domain": "battery_export",
+  "name": "Hanchu Battery Export Controller",
+  "version": "1.6.0",
+  "documentation": "https://github.com/dannycrone/ha-battery-export",
+  "codeowners": [],
+  "dependencies": [
+    "hanchu",
+    "recorder",
+    "frontend",
+    "panel_custom",
+    "lovelace"
+  ],
+  "iot_class": "local_push",
+  "requirements": [
+    "numpy==2.3.2"
+  ],
+  "config_flow": true,
+  "integration_type": "service",
+  "after_dependencies": [
+    "http"
+  ],
+  "issue_tracker": "https://github.com/dannycrone/ha-battery-export/issues"
+}

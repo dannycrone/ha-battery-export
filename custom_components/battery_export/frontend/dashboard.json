@@ -1,0 +1,884 @@
+{
+  "views": [
+    {
+      "title": "Today",
+      "path": "control",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:battery-export-card",
+              "section": "overview",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "switch.battery_export_enabled",
+              "name": "Export",
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "switch.battery_export_protect_tonight",
+              "name": "Protect tonight",
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Stop export",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_stop"
+                }
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:battery-export-card",
+              "section": "tonight",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "custom:battery-export-card",
+              "section": "power",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            }
+          ]
+        }
+      ],
+      "cards": []
+    },
+    {
+      "title": "Plan",
+      "path": "plan",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Scheduled export",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "switch.battery_export_ordinary_enabled",
+                  "name": "Ordinary export enabled"
+                },
+                {
+                  "entity": "time.battery_export_export_start",
+                  "name": "Ordinary start"
+                },
+                {
+                  "entity": "time.battery_export_export_end",
+                  "name": "Ordinary end"
+                }
+              ]
+            },
+            {
+              "type": "custom:battery-export-card",
+              "section": "status",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "button",
+              "name": "Tariff settings",
+              "show_icon": false,
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "/battery-export/settings"
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Future Axle events",
+              "show_icon": false,
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "/battery-export/events"
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Manual export",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "number.battery_export_manual_minutes",
+                  "name": "Manual export duration"
+                }
+              ]
+            },
+            {
+              "type": "button",
+              "name": "Request manual export",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_manual"
+                }
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Stop export",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_stop"
+                }
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "markdown",
+              "content": "Manual export uses the same household protection as the schedule. It runs only when safe surplus is available."
+            },
+            {
+              "type": "entities",
+              "title": "Extra protection",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "switch.battery_export_protect_tonight",
+                  "name": "Protect tonight"
+                },
+                {
+                  "entity": "number.battery_export_protect_reserve",
+                  "name": "Protect tonight extra floor (0 uses historical 99th percentile)"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cards": []
+    },
+    {
+      "title": "Learning",
+      "path": "learning",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:battery-export-card",
+              "section": "forecast",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "custom:battery-export-card",
+              "section": "model_summary",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "button",
+              "name": "How the forecast is checked",
+              "show_icon": false,
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "/battery-export/model"
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Download or restore my data",
+              "show_icon": false,
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "/battery-export/data"
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Refresh forecast",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_refresh_learning"
+                }
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            },
+            {
+              "type": "markdown",
+              "content": "Car charging is removed where measured. Missing readings stay unknown. The system keeps learning from weather and measured household use."
+            }
+          ]
+        }
+      ],
+      "cards": []
+    },
+    {
+      "title": "Settings",
+      "path": "settings",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Active tariffs",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "select.battery_export_import_supplier",
+                  "name": "Confirmed import tariff"
+                },
+                {
+                  "entity": "select.battery_export_export_supplier",
+                  "name": "Confirmed export tariff"
+                },
+                {
+                  "entity": "time.battery_export_cheap_start",
+                  "name": "Cheap import start"
+                },
+                {
+                  "entity": "time.battery_export_cheap_end",
+                  "name": "Cheap import end"
+                },
+                {
+                  "entity": "number.battery_export_night_price",
+                  "name": "Cheap import price"
+                },
+                {
+                  "entity": "number.battery_export_day_price",
+                  "name": "Day import price"
+                },
+                {
+                  "entity": "number.battery_export_export_price",
+                  "name": "Export price"
+                }
+              ]
+            },
+            {
+              "type": "markdown",
+              "content": "Use the suppliers and prices that are active now. Pending transfers are not treated as complete."
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Household protection",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "switch.battery_export_dynamic_reserve",
+                  "name": "Use historical reserve"
+                },
+                {
+                  "entity": "number.battery_export_normal_reserve",
+                  "name": "Emergency floor in addition to household energy"
+                },
+                {
+                  "entity": "number.battery_export_safety_reserve",
+                  "name": "Extra discretionary reserve above historical band"
+                }
+              ]
+            },
+            {
+              "type": "button",
+              "name": "Open installed integration",
+              "show_icon": false,
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "/config/integrations/integration/battery_export"
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Advanced settings and diagnostics",
+              "show_icon": false,
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "/battery-export/advanced"
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Future Axle setup",
+              "show_icon": false,
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "/battery-export/events"
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            }
+          ]
+        }
+      ],
+      "cards": []
+    },
+    {
+      "title": "Advanced settings",
+      "path": "advanced",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Operating rules",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "select.battery_export_mode",
+                  "name": "Operating mode"
+                },
+                {
+                  "entity": "text.battery_export_days",
+                  "name": "Ordinary days (mon,tue,...)"
+                },
+                {
+                  "entity": "time.battery_export_export_deadline",
+                  "name": "Ordinary deadline"
+                },
+                {
+                  "entity": "number.battery_export_final_soc",
+                  "name": "Additional absolute SOC floor (reserve wins)"
+                },
+                {
+                  "entity": "number.battery_export_energy_target",
+                  "name": "Net export target per window (0 unlimited)"
+                }
+              ]
+            },
+            {
+              "type": "entities",
+              "title": "Temporary reserve",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "number.battery_export_override_reserve",
+                  "name": "Temporary minimum reserve"
+                },
+                {
+                  "entity": "number.battery_export_override_hours",
+                  "name": "Temporary protection duration"
+                }
+              ]
+            },
+            {
+              "type": "button",
+              "name": "Apply temporary reserve",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_override"
+                }
+              },
+              "grid_options": {
+                "columns": 12,
+                "rows": 1
+              }
+            },
+            {
+              "type": "entities",
+              "title": "Learning options",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "switch.battery_export_weather_learning",
+                  "name": "Learn from temperature and sunlight"
+                },
+                {
+                  "entity": "select.battery_export_reserve_confidence",
+                  "name": "Historical reserve percentile"
+                },
+                {
+                  "entity": "number.battery_export_learning_recency_days",
+                  "name": "Soft adaptation timescale (older seasons retained)"
+                },
+                {
+                  "entity": "number.battery_export_similar_day_count",
+                  "name": "Similar historical days to combine"
+                },
+                {
+                  "entity": "number.battery_export_history_days",
+                  "name": "Historical fallback lookback (learning retains all seasons)"
+                },
+                {
+                  "entity": "number.battery_export_forecast_horizon",
+                  "name": "Maximum reserve horizon"
+                },
+                {
+                  "entity": "number.battery_export_winter_multiplier",
+                  "name": "Optional winter uplift (history already includes winter)"
+                },
+                {
+                  "entity": "text.battery_export_reported_manual_export_dates",
+                  "name": "Reported manual export dates (YYYY-MM-DD, comma separated)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Engineering limits",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "number.battery_export_capacity_kwh",
+                  "name": "Installed capacity ceiling and fallback"
+                },
+                {
+                  "entity": "number.battery_export_battery_limit_kw",
+                  "name": "Battery discharge stop threshold"
+                },
+                {
+                  "entity": "number.battery_export_grid_limit_kw",
+                  "name": "Net grid export stop threshold"
+                },
+                {
+                  "entity": "number.battery_export_grid_headroom_kw",
+                  "name": "Grid export planning headroom"
+                },
+                {
+                  "entity": "number.battery_export_command_minutes",
+                  "name": "Maximum timed command"
+                },
+                {
+                  "entity": "number.battery_export_control_seconds",
+                  "name": "Planning interval"
+                },
+                {
+                  "entity": "number.battery_export_freshness_seconds",
+                  "name": "Maximum telemetry age"
+                },
+                {
+                  "entity": "number.battery_export_confirmation_seconds",
+                  "name": "Command confirmation timeout"
+                },
+                {
+                  "entity": "number.battery_export_cooldown_seconds",
+                  "name": "Minimum command gap"
+                },
+                {
+                  "entity": "number.battery_export_hysteresis_soc",
+                  "name": "Start SOC hysteresis"
+                }
+              ]
+            },
+            {
+              "type": "markdown",
+              "content": "Native fast discharge has no power setpoint. These are planning and stop limits; inverter protections remain independent."
+            },
+            {
+              "type": "entities",
+              "title": "Cost and fallback",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "number.battery_export_efficiency",
+                  "name": "Conservative efficiency from matched telemetry cycles"
+                },
+                {
+                  "entity": "number.battery_export_wear_cost",
+                  "name": "Optional wear cost (not inferable from usage)"
+                },
+                {
+                  "entity": "number.battery_export_minimum_margin",
+                  "name": "Minimum export margin above measured energy cost"
+                },
+                {
+                  "entity": "number.battery_export_household_kw",
+                  "name": "Historical fixed-mode fallback allowance"
+                },
+                {
+                  "entity": "number.battery_export_standing_charge",
+                  "name": "Daily standing charge (display only)"
+                }
+              ]
+            },
+            {
+              "type": "custom:battery-export-card",
+              "section": "activity",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "button",
+              "name": "Run safe simulations",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_simulate"
+                }
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Reset fault",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_reset_fault"
+                }
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            }
+          ]
+        }
+      ],
+      "cards": [],
+      "subview": true,
+      "back_path": "/battery-export/settings"
+    },
+    {
+      "title": "Future Axle events",
+      "path": "events",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "markdown",
+              "content": "**Not connected.** Ordinary export works independently. Leave participation off until registered and the import transfer is confirmed."
+            },
+            {
+              "type": "custom:battery-export-card",
+              "section": "event",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "button",
+              "name": "Approve current event",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_approve_event"
+                }
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "button",
+              "name": "Stop export",
+              "show_icon": false,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.battery_export_stop"
+                }
+              },
+              "grid_options": {
+                "columns": 6,
+                "rows": 1
+              }
+            },
+            {
+              "type": "entities",
+              "title": "Participation",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "switch.battery_export_axle_enabled",
+                  "name": "Axle enabled"
+                },
+                {
+                  "entity": "switch.battery_export_axle_auto",
+                  "name": "Axle automatic participation"
+                },
+                {
+                  "entity": "switch.battery_export_event_reserve_authorised",
+                  "name": "Authorise separate event reserve"
+                },
+                {
+                  "entity": "switch.battery_export_event_allow_peak_import",
+                  "name": "Allow profitable Axle events to use household energy"
+                },
+                {
+                  "entity": "switch.battery_export_event_prices_confirmed",
+                  "name": "Axle replacement/export prices confirmed"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Event economics",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "number.battery_export_event_reward",
+                  "name": "Axle reward on net event export"
+                },
+                {
+                  "entity": "number.battery_export_event_export_price",
+                  "name": "Axle-event supplier export price (confirm when live)"
+                },
+                {
+                  "entity": "number.battery_export_event_replacement_price",
+                  "name": "Conservative later replacement import price"
+                },
+                {
+                  "entity": "number.battery_export_event_minimum_margin",
+                  "name": "Minimum Axle margin after replacement and wear"
+                },
+                {
+                  "entity": "number.battery_export_event_reserve",
+                  "name": "Authorised event emergency floor"
+                }
+              ]
+            },
+            {
+              "type": "entities",
+              "title": "Event input",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "text.battery_export_axle_source",
+                  "name": "Axle REST source entity (blank until connected)"
+                },
+                {
+                  "entity": "text.battery_export_axle_start_source",
+                  "name": "Axle community start entity"
+                },
+                {
+                  "entity": "text.battery_export_axle_end_source",
+                  "name": "Axle community end entity"
+                },
+                {
+                  "entity": "text.battery_export_axle_direction_source",
+                  "name": "Axle community direction entity"
+                },
+                {
+                  "entity": "select.battery_export_allowed_event_type",
+                  "name": "Allowed Axle direction"
+                },
+                {
+                  "entity": "number.battery_export_event_start_offset",
+                  "name": "Axle start delay"
+                },
+                {
+                  "entity": "number.battery_export_event_end_offset",
+                  "name": "Axle finish early"
+                },
+                {
+                  "entity": "number.battery_export_event_freshness",
+                  "name": "Axle source maximum age"
+                }
+              ]
+            },
+            {
+              "type": "markdown",
+              "content": "Only an authorised profitable Axle event may use energy otherwise reserved for later household demand. Protect tonight keeps household protection. IOG blocks participation."
+            }
+          ]
+        }
+      ],
+      "cards": [],
+      "subview": true,
+      "back_path": "/battery-export/settings"
+    },
+    {
+      "title": "Forecast evidence",
+      "path": "model",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:battery-export-card",
+              "section": "learning",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:battery-export-card",
+              "section": "reserve",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "markdown",
+              "content": "Model complexity is selected by measured validation performance. Older seasons remain available where the necessary inputs exist; estimates are never presented as metered ASHP use."
+            }
+          ]
+        }
+      ],
+      "cards": [],
+      "subview": true,
+      "back_path": "/battery-export/learning"
+    },
+    {
+      "title": "My data",
+      "path": "data",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:battery-export-card",
+              "section": "data",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "markdown",
+              "content": "**Measured** energy remains unchanged. **Derived** household demand subtracts metered car charging. **Estimated** ASHP reconstruction stays separate. Missing periods remain missing. Save the full ZIP away from Home Assistant."
+            }
+          ]
+        }
+      ],
+      "cards": [],
+      "subview": true,
+      "back_path": "/battery-export/learning"
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "title": "Hanchu Battery Export Controller",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hanchu stationary battery telemetry",
+        "description": "Select existing inverter sensors. No credentials or EV control are used.",
+        "data": {
+          "soc": "Battery state of charge",
+          "capacity": "Installed design capacity",
+          "load": "Whole-property load power",
+          "solar": "Solar power",
+          "battery": "Battery power (negative discharge)",
+          "grid": "Net meter power (negative export)",
+          "status": "Native fast charge/discharge status",
+          "remaining": "Native timer remaining"
+        }
+      },
+      "learning": {
+        "title": "Demand, weather and EV observations",
+        "description": "EV charging is subtracted only where the AC charger meter has a valid reading. Car SOC is context only. Missing EV is not zero.",
+        "data": {
+          "load_energy_source": "Whole-property load energy",
+          "heat_energy_source": "Metered ASHP electrical energy",
+          "solar_energy_source": "Solar energy",
+          "ev_energy_source": "Metered EV charger AC energy",
+          "laundry_energy_source": "Metered laundry energy",
+          "temperature_source": "Outdoor temperature",
+          "weather_source": "Hourly weather forecast",
+          "ev_soc_source": "Optional car battery SOC (read only)",
+          "ev_power_source": "Optional car charging power (read only)",
+          "ev_meter_power_source": "Optional charger AC power (read only)",
+          "ev_state_source": "Optional car charging state (read only)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "The stationary battery controller is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Read-only sensor mappings",
+        "menu_options": {
+          "telemetry": "Inverter telemetry",
+          "learning": "Demand, weather and EV observations",
+          "dashboard": "Dashboard setup"
+        }
+      },
+      "telemetry": {
+        "title": "Inverter telemetry",
+        "description": "Changing sources reloads the controller and resets export disabled.",
+        "data": {
+          "soc": "Battery state of charge",
+          "capacity": "Installed design capacity",
+          "load": "Whole-property load power",
+          "solar": "Solar power",
+          "battery": "Battery power (negative discharge)",
+          "grid": "Net meter power (negative export)",
+          "status": "Native fast charge/discharge status",
+          "remaining": "Native timer remaining"
+        }
+      },
+      "learning": {
+        "title": "Demand, weather and EV observations",
+        "description": "EV charging is subtracted only where the AC charger meter has a valid reading. Car SOC is context only. Missing EV is not zero.",
+        "data": {
+          "load_energy_source": "Whole-property load energy",
+          "heat_energy_source": "Metered ASHP electrical energy",
+          "solar_energy_source": "Solar energy",
+          "ev_energy_source": "Metered EV charger AC energy",
+          "laundry_energy_source": "Metered laundry energy",
+          "temperature_source": "Outdoor temperature",
+          "weather_source": "Hourly weather forecast",
+          "ev_soc_source": "Optional car battery SOC (read only)",
+          "ev_power_source": "Optional car charging power (read only)",
+          "ev_meter_power_source": "Optional charger AC power (read only)",
+          "ev_state_source": "Optional car charging state (read only)"
+        }
+      },
+      "dashboard": {
+        "title": "Dashboard setup",
+        "description": "[Create or open the editable battery dashboard](/battery-export-setup). No file copying or YAML is needed. Your existing card customisations are preserved."
+      }
+    },
+    "abort": {
+      "dashboard_link": "Open Dashboard setup using the link above."
+    }
+  }
+}

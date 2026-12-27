@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.testdeps/
+*.log
+.calibration/
+.env*
+secrets.yaml

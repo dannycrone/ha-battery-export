@@ -1,0 +1,18 @@
+stop:
+  name: Stop and disable battery export
+  description: Disables export and stops only a timed session owned by this controller. Does not stop unrelated operations.
+backfill_history:
+  name: Recover historical energy and weather
+  description: Read-only background import from the configured Hanchu cloud client. Requires export disabled. Never writes inverter settings or Home Assistant Energy statistics.
+simulate:
+  name: Run safe battery export simulations
+  description: Executes isolated synthetic decision cases. Never enables the controller or calls inverter services.
+import_archive:
+  name: Restore learning archive
+  description: Merge a staged hourly CSV from battery_export_data while export is disabled. Existing valid readings take precedence.
+  fields:
+    filename:
+      required: true
+      example: restored-hourly.csv
+      selector:
+        text:

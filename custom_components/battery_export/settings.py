@@ -1,0 +1,102 @@
+"""Public controller settings. Defaults are conservative and never enable export."""
+from datetime import date,timedelta
+
+def default_history_start():
+    return (date.today()-timedelta(days=730)).isoformat()
+
+DOMAIN = "battery_export"
+VERSION = "1.6.0"
+# kind, label, default, minimum/options, maximum, step, unit
+SETTINGS = {
+    "enabled": ("switch", "Master enable", False),
+    "ordinary_enabled": ("switch", "Ordinary export enabled", True),
+    "dynamic_reserve": ("switch", "Use historical reserve", True),
+    "weather_learning": ("switch", "Learn from temperature and sunlight", True),
+    "learning_recency_days": ("number", "Soft adaptation timescale (older seasons retained)", 180, 30, 730, 30, "d"),
+    "similar_day_count": ("number", "Similar historical days to combine", 24, 8, 60, 1, None),
+    "protect_tonight": ("switch", "Protect tonight", False),
+    "axle_enabled": ("switch", "Axle enabled", False),
+    "axle_auto": ("switch", "Axle automatic participation", False),
+    "event_reserve_authorised": ("switch", "Authorise separate event reserve", False),
+    "event_allow_peak_import": ("switch", "Allow profitable Axle events to use household energy", True),
+    "event_prices_confirmed": ("switch", "Axle replacement/export prices confirmed", False),
+    "event_reward": ("number", "Axle reward on net event export", 100, 0, 500, .1, "p/kWh"),
+    "event_export_price": ("number", "Axle-event supplier export price (confirm when live)", 13, 0, 100, .01, "p/kWh"),
+    "event_replacement_price": ("number", "Conservative later replacement import price", 34.5, 0, 150, .01, "p/kWh"),
+    "event_minimum_margin": ("number", "Minimum Axle margin after replacement and wear", 0, 0, 200, .1, "p/kWh"),
+    "reported_manual_export_dates": ("text", "Reported manual export dates (YYYY-MM-DD, comma separated)", ""),
+    "mode": ("select", "Operating mode", "Scheduled", ["Disabled", "Scheduled", "Manual only", "Scheduled and Axle"]),
+    "import_supplier": ("select", "Confirmed import tariff", "Intelligent Octopus Go", ["Intelligent Octopus Go", "E.ON Next Drive Smart", "Other confirmed tariff"]),
+    "export_supplier": ("select", "Confirmed export tariff", "Octopus", ["Octopus", "Fuse", "Other"]),
+    "allowed_event_type": ("select", "Allowed Axle direction", "Export only", ["Export only", "None"]),
+    "reserve_confidence": ("select", "Historical reserve percentile", "90th percentile", ["80th percentile", "90th percentile", "95th percentile", "99th percentile"]),
+    "export_start": ("time", "Ordinary start", "17:00:00"),
+    "export_end": ("time", "Ordinary end", "23:20:00"),
+    "export_deadline": ("time", "Ordinary deadline", "23:20:00"),
+    "cheap_start": ("time", "Cheap import start", "23:30:00"),
+    "cheap_end": ("time", "Cheap import end", "05:30:00"),
+    "days": ("text", "Ordinary days (mon,tue,...)", "mon,tue,wed,thu,fri,sat,sun"),
+    "axle_source": ("text", "Axle REST source entity (blank until connected)", ""),
+    "axle_start_source": ("text", "Axle community start entity", ""),
+    "axle_end_source": ("text", "Axle community end entity", ""),
+    "axle_direction_source": ("text", "Axle community direction entity", ""),
+    "capacity_kwh": ("number", "Installed capacity ceiling and fallback", 40.96, 1, 40.96, .01, "kWh"),
+    "normal_reserve": ("number", "Emergency floor in addition to household energy", 10, 10, 100, 1, "%"),
+    "safety_reserve": ("number", "Extra discretionary reserve above historical band", 0, 0, 40, 1, "%"),
+    "protect_reserve": ("number", "Protect tonight extra floor (0 uses historical 99th percentile)", 0, 0, 100, 1, "%"),
+    "override_reserve": ("number", "Temporary minimum reserve", 0, 0, 100, 1, "%"),
+    "override_hours": ("number", "Temporary protection duration", 12, 1, 48, 1, "h"),
+    "household_kw": ("number", "Historical fixed-mode fallback allowance", 3, .5, 12, .1, "kW"),
+    "winter_multiplier": ("number", "Optional winter uplift (history already includes winter)", 1, 1, 2, .05, None),
+    "history_days": ("number", "Historical fallback lookback (learning retains all seasons)", 55, 14, 365, 1, "d"),
+    "forecast_horizon": ("number", "Maximum reserve horizon", 24, 1, 48, 1, "h"),
+    "final_soc": ("number", "Additional absolute SOC floor (reserve wins)", 10, 10, 100, 1, "%"),
+    "energy_target": ("number", "Net export target per window (0 unlimited)", 0, 0, 30, .1, "kWh"),
+    "night_price": ("number", "Cheap import price", 10, 0, 100, .001, "p/kWh"),
+    "day_price": ("number", "Day import price", 40, 0, 100, .0001, "p/kWh"),
+    "export_price": ("number", "Export price", 0, 0, 100, .01, "p/kWh"),
+    "standing_charge": ("number", "Daily standing charge (display only)", 0, 0, 200, .0001, "p"),
+    "efficiency": ("number", "Conservative efficiency from matched telemetry cycles", 95, 60, 100, 1, "%"),
+    "wear_cost": ("number", "Optional wear cost (not inferable from usage)", 0, 0, 30, .1, "p/kWh"),
+    "minimum_margin": ("number", "Minimum export margin above measured energy cost", 0, 0, 50, .1, "p/kWh"),
+    "battery_limit_kw": ("number", "Battery discharge stop threshold", 12, 1, 12, .1, "kW"),
+    "grid_limit_kw": ("number", "Net grid export stop threshold", 12, 1, 12, .1, "kW"),
+    "grid_headroom_kw": ("number", "Grid export planning headroom", .3, 0, 2, .1, "kW"),
+    "command_minutes": ("number", "Maximum timed command", 2, 1, 5, 1, "min"),
+    "control_seconds": ("number", "Planning interval", 30, 10, 120, 5, "s"),
+    "hysteresis_soc": ("number", "Start SOC hysteresis", 2, 1, 10, .5, "%"),
+    "freshness_seconds": ("number", "Maximum telemetry age", 240, 45, 300, 5, "s"),
+    "confirmation_seconds": ("number", "Command confirmation timeout", 90, 30, 120, 5, "s"),
+    "cooldown_seconds": ("number", "Minimum command gap", 60, 30, 300, 10, "s"),
+    "manual_minutes": ("number", "Manual export duration", 10, 1, 60, 1, "min"),
+    "event_reserve": ("number", "Authorised event emergency floor", 10, 10, 100, 1, "%"),
+    "event_start_offset": ("number", "Axle start delay", 0, 0, 30, 1, "min"),
+    "event_end_offset": ("number", "Axle finish early", 0, 0, 30, 1, "min"),
+    "event_freshness": ("number", "Axle source maximum age", 180, 60, 900, 30, "s"),
+}
+# One-time 1.1 calibration, applied to the existing installation on upgrade.
+# Subsequent user edits are preserved by calibration_version in the HA Store.
+CALIBRATION_SETTINGS = {key: SETTINGS[key][2] for key in (
+    'dynamic_reserve','normal_reserve','safety_reserve','protect_reserve','final_soc',
+    'household_kw','winter_multiplier','history_days','reserve_confidence','efficiency',
+    'wear_cost','minimum_margin','freshness_seconds','event_reserve')}
+SOURCES = {
+    "soc": "sensor.hanchu_inverter_battery_state_of_charge",
+    "capacity": "sensor.hanchu_inverter_bms_design_capacity",
+    "load": "sensor.hanchu_inverter_load_power",
+    "solar": "sensor.hanchu_inverter_solar_power",
+    "battery": "sensor.hanchu_inverter_battery_power",
+    "grid": "sensor.hanchu_inverter_grid_power",
+    "status": "sensor.hanchu_inverter_fast_charge_discharge_status",
+    "remaining": "sensor.hanchu_inverter_fast_charge_discharge_time_remaining",
+}
+BUTTONS = {
+    "stop": "STOP and disable export",
+    "manual": "Start manual timed export",
+    "protect": "Protect tonight now",
+    "override": "Apply temporary reserve",
+    "reset_fault": "Reset fault while disabled",
+    "approve_event": "Approve this Axle event",
+    "simulate": "Run safe simulations",
+    "refresh_learning": "Refresh forecasts and learning",
+}
