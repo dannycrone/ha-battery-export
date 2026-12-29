@@ -51,17 +51,17 @@ class BatteryExportCard extends HTMLElement {
         t.status==='idle' && t.remaining===0 && a.startup_ready!==false &&
         !/cooling down|another inverter/i.test(a.reason);
       const decision=fault?'Fault':owned?st.state:a.cheap_window_active?'Paused':!enabled?'Export off':
-        !ready?'Unavailable':eligible?'Eligible for '+this.n(a.command_minutes,0)+' min':'No new export';
+        !ready?'Unavailable':eligible?'Eligible for '+this.n(a.command_minutes,0)+' min':'Export waiting';
       const why=fault?a.fault:owned?(a.owner.stop_reason||a.continue_reason||st.state):
         a.cheap_window_active?'Export pauses during cheap charging.':!enabled?'Export is switched off.':
         !ready?'Waiting for battery and reserve readings.':eligible?'Final checks apply before discharge.':a.reason;
       body=`<div class="overview"><div class="headline"><span class="pill">${this.esc(decision)}</span>
         <span class="level">${this.n(t.soc,0)}<small>%</small></span></div>
-        ${ready?`<p>${this.n(stored)} kWh stored · <b>${this.n(aboveMinimum)} kWh usable</b> above ${this.n(floor,0)}%</p>
+        ${ready?`<p>${this.n(stored)} kWh stored · <b>${this.n(aboveMinimum)} kWh for home use</b> above ${this.n(floor,0)}%</p>
         ${bar(stored,'Stored '+this.n(stored)+' kWh, usable '+this.n(aboveMinimum)+' kWh')}
-        <p class="legend">Dashed line = minimum${a.cheap_window_active?'':' · <span class="orange">Orange = held back from new exports</span>'}</p>
-        ${a.cheap_window_active?'':`<b>${headroom} kWh</b> potential AC output after buffers
-        <p class="brief">${held>=stored?'All usable charge is held back.':'Teal = surplus before losses. Home use reduces grid export.'}</p>`}`:''}
+        <p class="legend">Dashed line = minimum${a.cheap_window_active?'':' · <span class="orange">Orange = reserved for home use</span>'}</p>
+        ${a.cheap_window_active?'':`<b>${headroom} kWh ${safe===0?'spare for export':'potential AC surplus'}</b>
+        <p class="brief">${held>=stored?'All usable charge is reserved for the house.':'Teal = surplus before losses. Home use reduces grid export.'}</p>`}`:''}
         <p class="brief">${this.esc(why)}</p></div>`;
     }
     if(section==='tonight'){
@@ -77,15 +77,16 @@ class BatteryExportCard extends HTMLElement {
       const message=gridNeeded>0?'The house may need '+this.n(gridNeeded)+' kWh from the grid.':
         expectedLeft<=0?'The forecast reaches the minimum.':
         a.event_spending_household?'This forecast excludes extra discharge for the approved event.':
-        excess<=0?'That cushion is reserved in case the house uses more than forecast.':
-        'Only charge above the reserve and start buffers can fund a new timed export.';
+        excess<=0?'All of this cushion is reserved for higher household use. None is spare for export.':
+        'Orange covers higher use and safety margins. Only teal can fund a new export.';
       const solar=f.solar_credit_kwh>0?'Includes '+this.n(f.solar_credit_kwh)+' kWh of future solar credit.':
-        'Future solar is excluded. Generation already stored counts now.';
+        'Future solar is excluded until enough forecasts have been checked.';
       body=!ready||end==null||expectedLeft==null?'Forecast unavailable.':
-        `<p>At cheap charging · <b>${this.n(end)} kWh left</b></p>
+        `<div class="overview"><div class="headline"><span class="pill">Without further export</span><span class="level">${this.n(100*end/cap,0)}<small>%</small></span></div>
+        <p>${this.n(end)} kWh left · <b>${this.n(expectedLeft)} kWh cushion</b> above ${this.n(floor,0)}%</p>
         ${bar(end,'Forecast '+this.n(end)+' kWh including the minimum',Math.max(cap*floor/100,end-excess))}
-        <p class="legend">Without further export · ${this.n(expectedLeft)} kWh above minimum</p>
-        <p class="brief">${message}</p>
+        <p class="legend">Dashed line = minimum · <span class="orange">Orange = reserved for home use</span></p></div>
+        <p style="font-weight:600">${message}</p>
         <small>Expected household use from now · ${this.n(a.expected_household_kwh)} kWh. ${solar}</small>
         <details><summary>How the controller decides</summary>
         <p>Household use and forecast error are AC energy. Battery figures include conversion losses. The error allowance protects against higher use.</p>
