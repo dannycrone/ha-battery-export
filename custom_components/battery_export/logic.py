@@ -39,6 +39,17 @@ def cheap_window(now, s):
     future = next((w for w in ws if w[0] > ts), None)
     return active, future
 
+def protect_until(now, settings):
+    """Next configured charging start, even when charging is already active.
+
+    Persist this absolute deadline; never roll it forward on restart/expiry.
+    The same wall-time resolver as charging handles midnight and UK DST.
+    """
+    _, future=cheap_window(now,settings)
+    if not future:
+        raise ValueError('Protect tonight requires different cheap start and end times')
+    return future[0]
+
 def ordinary_window(now, s):
     days = {x.strip() for x in s['days'].lower().split(',')}
     ws = windows(now, s['export_start'], s['export_end'], days)

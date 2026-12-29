@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3
+
+- Protect tonight expires at the next configured cheap charging start, including activation during an existing cheap window. Absolute deadlines persist across restarts and expire without rolling forward.
+- Active protection follows charging-window edits. A disabled window cannot partly enable protection, and an already-expired deadline is never re-armed by an edit.
+- The separate temporary reserve override retains its configurable hours-based duration. No reserve levels, export schedules or enable state are changed.
+
 ## 1.6.2
 
 - Wait for enough surplus for a complete configured timed segment rather than starting one-minute crumbs at the reserve boundary.

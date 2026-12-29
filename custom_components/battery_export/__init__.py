@@ -18,7 +18,7 @@ from homeassistant.helpers.event import async_track_time_interval, async_track_s
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from .settings import DOMAIN, SETTINGS, SOURCES, CALIBRATION_SETTINGS, VERSION, default_history_start
-from .logic import decide, cheap_window
+from .logic import decide, cheap_window, protect_until
 from .historical import build_model, forecast
 from .learner_runtime import Learner
 from .archive import import_archive, read_archive, archive_training
@@ -243,12 +243,25 @@ class Controller:
         value = self.validate(key,value)
         if key in ('axle_enabled','axle_auto') and value and self.settings['import_supplier']=='Intelligent Octopus Go':
             raise ValueError('Axle blocked while Intelligent Octopus Go is selected')
+        protection_end=None
+        if key=='protect_tonight':
+            # Calculate before mutating: an invalid/disabled charging window
+            # must not leave a partly enabled protection switch behind.
+            protection_end=protect_until(dt_util.now(),self.settings) if value else 0
+        elif key in ('cheap_start','cheap_end') and self.settings['protect_tonight'] and self.protect_end>clock.time():
+            updated={**self.settings,key:value}
+            try:
+                protection_end=protect_until(dt_util.now(),updated)
+            except ValueError:
+                self.add_log('Charging window temporarily disabled; existing protection deadline retained')
         self.settings[key] = value
         if key=='import_supplier' and value=='Intelligent Octopus Go':
             self.settings['axle_enabled'] = self.settings['axle_auto'] = False
             self.event_approval = ''
-        if key=='protect_tonight' and value:
-            self.protect_end = clock.time()+self.settings['override_hours']*3600
+        if protection_end is not None:
+            self.protect_end=protection_end
+            if protection_end>clock.time():
+                self.add_log('Protect tonight until '+datetime.fromtimestamp(protection_end,dt_util.DEFAULT_TIME_ZONE).isoformat())
         if key=='enabled' and not value:
             self.manual_end = 0
         self.add_log(f'Setting {key} changed to {value}')
@@ -467,6 +480,7 @@ class Controller:
     async def _tick(self,force):
         if self.settings['protect_tonight'] and clock.time()>=self.protect_end:
             self.settings['protect_tonight']=False
+            self.protect_end=0
             self.add_log('Protect tonight expired')
             await self.save()
         t = self.telemetry()

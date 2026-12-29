@@ -5,7 +5,7 @@ def default_history_start():
     return (date.today()-timedelta(days=730)).isoformat()
 
 DOMAIN = "battery_export"
-VERSION = "1.6.2"
+VERSION = "1.6.3"
 # kind, label, default, minimum/options, maximum, step, unit
 SETTINGS = {
     "enabled": ("switch", "Master enable", False),
@@ -45,7 +45,7 @@ SETTINGS = {
     "safety_reserve": ("number", "Extra discretionary reserve above historical band", 0, 0, 40, 1, "%"),
     "protect_reserve": ("number", "Protect tonight extra floor (0 uses historical 99th percentile)", 0, 0, 100, 1, "%"),
     "override_reserve": ("number", "Temporary minimum reserve", 0, 0, 100, 1, "%"),
-    "override_hours": ("number", "Temporary protection duration", 12, 1, 48, 1, "h"),
+    "override_hours": ("number", "Temporary reserve override duration", 12, 1, 48, 1, "h"),
     "household_kw": ("number", "Historical fixed-mode fallback allowance", 3, .5, 12, .1, "kW"),
     "winter_multiplier": ("number", "Optional winter uplift (history already includes winter)", 1, 1, 2, .05, None),
     "history_days": ("number", "Historical fallback lookback (learning retains all seasons)", 55, 14, 365, 1, "d"),
