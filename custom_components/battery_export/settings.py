@@ -5,7 +5,7 @@ def default_history_start():
     return (date.today()-timedelta(days=730)).isoformat()
 
 DOMAIN = "battery_export"
-VERSION = "1.6.1"
+VERSION = "1.6.2"
 # kind, label, default, minimum/options, maximum, step, unit
 SETTINGS = {
     "enabled": ("switch", "Master enable", False),

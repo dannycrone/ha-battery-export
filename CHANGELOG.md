@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.2
+
+- Wait for enough surplus for a complete configured timed segment rather than starting one-minute crumbs at the reserve boundary.
+- Separate start eligibility from running safety in both the arbiter and independent watchdog. An owned segment does not stop just because another full segment no longer fits.
+- Retain the reaction buffer during discharge; use the existing SOC hysteresis only as additional start headroom. Hard reserves, overrides, disabled/fault/stale gates, deadlines and event cancellation remain immediate stop conditions.
+- Keep bounded native commands, cooldown, physical confirmation and single-owner arbitration. No live discharge test and no automatic enable.
+
 ## 1.6.1
 
 - Recalculate protection from the remaining weather-conditioned forecast and whole-window calibration errors. Audited metered models no longer take the maximum of that result and an unrelated historical consumption percentile while live validation builds.

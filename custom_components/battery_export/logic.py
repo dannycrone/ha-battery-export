@@ -126,14 +126,21 @@ def decide(now, s, telemetry, *, manual_end=0, event=None, override_end=0,
     # Conservative worst-case battery drain includes losses at full 12 kW.
     drain_kw = 12 / eta
     reaction_seconds = s['freshness_seconds'] + 5 + 20 + 30
-    buffer = drain_kw * reaction_seconds / 3600 + cap*s['hysteresis_soc']/100
+    reaction_buffer = drain_kw * reaction_seconds / 3600
+    start_deadband = cap*s['hysteresis_soc']/100
+    buffer = reaction_buffer + start_deadband
     export_kw = max(0., 12*eta + telemetry['solar']/1000 - telemetry['load']/1000)
-    minutes = floor(min(s['command_minutes'], max(0,available-buffer)/drain_kw*60,
-                        max(0,deadline-ts-30)/60, budget/max(export_kw,.1)*60))
+    # Choose a bounded segment from the configured maximum/deadline/budget.
+    # Wait for that whole segment to fit, rather than chasing one-minute crumbs.
+    segment = floor(min(s['command_minutes'], max(0,deadline-ts-30)/60,
+                        budget/max(export_kw,.1)*60))
+    minutes = segment if segment>=1 and available-buffer>=drain_kw*segment/60 else 0
     out.update(mode=candidate, deadline=deadline, reserve_soc=round(reserve,2),
                available_kwh=round(available*eta,3), usable_kwh=round(soc*cap/100,3),
                capacity_kwh=cap, hours_to_cheap=round(hours,2), demand_kw=round(demand_kw*winter,2),
                demand_kwh=round(demand_kwh,3), reserve_buffer_kwh=round(buffer,3),
+               reaction_buffer_kwh=round(reaction_buffer,3),start_deadband_kwh=round(start_deadband,3),
+               planned_segment_minutes=max(0,segment),
                margin_p=s['export_price']-s['night_price']/eta-s['wear_cost'],
                estimated_net_export_kw=round(export_kw,2), command_minutes=max(0,minutes),
                household_forecast=history_forecast,
@@ -170,7 +177,16 @@ def decide(now, s, telemetry, *, manual_end=0, event=None, override_end=0,
     elif abs(min(0,telemetry['battery']))/1000 > s['battery_limit_kw']+.1: reason='Battery power exceeds stop threshold'
     elif max(0,-telemetry['grid'])/1000 > s['grid_limit_kw']: reason='Net grid export exceeds stop threshold'
     elif budget <= 0: reason='Window export-energy target reached'
-    elif available <= buffer or minutes < 1: reason='Household reserve or deadline leaves no safe timed command'
+    # All mode, telemetry, economics, deadline and power gates above apply both
+    # to starts and to an owned running segment. Start hysteresis is not a stop
+    # threshold: running needs the reaction buffer, not room for ANOTHER segment.
+    continue_reason=reason
+    if not continue_reason and available<=reaction_buffer:
+        continue_reason='Household reserve and reaction buffer reached'
+    if not reason and (minutes<1 or available<=buffer):
+        reason='Waiting for surplus for a complete bounded segment or deadline/budget exhausted'
+    out['continue_run']=continue_reason is None
+    out['continue_reason']=continue_reason or 'Owned timed segment may continue above reserve and reaction buffer'
     out['estimated_event_revenue_gbp']=round(out['estimated_event_export_kwh']*out['event_total_export_price_p']/100,2)
     out['estimated_event_replacement_gbp']=round(out['estimated_event_export_kwh']*out['event_replacement_cost_p']/100,2)
     out['estimated_event_net_benefit_gbp']=round(out['estimated_event_revenue_gbp']-out['estimated_event_replacement_gbp'],2)

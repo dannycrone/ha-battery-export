@@ -440,11 +440,13 @@ class Controller:
             self.event_meter.observe(event,stamp,t['grid'],self.settings)
         if hist and hist.get('weather_out_of_range') and not p.get('event_spending_household'):
             p['run']=False;p['reason']='Forecast temperature outside learned range; export protected'
+            p['continue_run']=False;p['continue_reason']=p['reason']
         p['profile_refresh_error']=self.profile_error or 'None'
         legacy=self.hass.states.get('automation.hanchu_evening_battery_dump')
         if legacy and legacy.state=='on':
             p['run']=False
             p['reason']='Legacy battery dump automation must stay disabled'
+            p['continue_run']=False;p['continue_reason']=p['reason']
         return p
 
     async def tick(self, force=False):
@@ -520,7 +522,7 @@ class Controller:
                     await self.stop_owned(self.fault)
                     return
             why=None
-            if not p['run']: why=p['reason']
+            if not p.get('continue_run',p['run']): why=p.get('continue_reason',p['reason'])
             elif p.get('window_key')!=owner['window_key'] or p['mode']!=owner['mode']: why='Mode or event timing changed'
             elif now>=owner['expires']-5 or now>=owner['deadline']: why='Timed segment/deadline ended'
             if why: await self.stop_owned(why)
@@ -622,7 +624,7 @@ class Controller:
                 elif self.session.get('stopping'): why=self.session.get('stop_reason','Stopping')
                 elif clock.time()>=min(self.session['expires'],self.session['deadline']): why='Watchdog deadline'
                 elif clock.monotonic()-self.heartbeat>max(60,self.settings['control_seconds']*2): why='Planner heartbeat missed'
-                elif not p['run']: why='Watchdog: '+p['reason']
+                elif not p.get('continue_run',p['run']): why='Watchdog: '+p.get('continue_reason',p['reason'])
                 elif p.get('window_key')!=self.session['window_key']: why='Watchdog event/mode changed'
                 if why: await self.stop_owned(why)
             except Exception as err:
