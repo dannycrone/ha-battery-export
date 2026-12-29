@@ -26,14 +26,14 @@ const unavailable=render(true,'tonight','unavailable');
 assert.match(unavailable,/Time unavailable/);assert.doesNotMatch(unavailable,/05:30/);
 assert.match(render(true,'tonight','00:00:00'),/00:00/);
 assert.match(render(true,'overview'),/>Paused</);assert.doesNotMatch(render(true,'overview'),/>27\.8</);
-assert.match(render(false,'overview'),/potential AC surplus/);
+assert.match(render(false,'overview'),/AC surplus for export/);
 const cautious={reserve_soc:95,usable_kwh:32.768,telemetry:{soc:80},expected_stored_at_cheap_kwh:5.8,
  expected_above_minimum_at_cheap_kwh:1.704,reason:'Outside export window',run:false};
 const view=(attrs,safe='0',section='overview')=>render(false,section,undefined,attrs,safe);
-assert.match(view(cautious),/28.7 kWh for home use/);
+assert.match(view(cautious),/28.7 kWh usable/);
 assert.match(view(cautious),/background:#efac7c;width:80.000%/);
 assert.match(view(cautious),/All usable charge is reserved/);
-assert.match(view(cautious),/0.0 kWh spare for export/);
+assert.match(view(cautious),/0.0 kWh/);
 const projection=view(cautious,'0','tonight');
 assert.match(projection,/1.7 kWh cushion/);
 assert.match(projection,/cushion is reserved/);
@@ -46,4 +46,18 @@ assert.match(view(start,'1.352'),/Eligible for 2 min/);
 assert.doesNotMatch(view({...start,reason:'Cooling down between bounded commands'}),/Eligible for/);
 assert.match(view({...cautious,owner:{confirmed:true},continue_reason:'Segment may continue'}),/Segment may continue/);
 assert.doesNotMatch(view({...start,usable_kwh:null},'unavailable'),/Eligible for|NaN/);
-console.log('Cheap window and energy decision checks passed');
+
+assert.match(projection,/Held for higher home use<b>− 1.7 kWh/);
+assert.doesNotMatch(projection,/Safety buffer for starting|Conversion loss|Teal = surplus/);
+const example={...surplus,reserve_soc:58.83,usable_kwh:30.72,expected_stored_at_cheap_kwh:15.72,
+ expected_above_minimum_at_cheap_kwh:11.624,telemetry:{soc:75}};
+const split=view(example,'4.532','tonight');
+for(const value of ['11.6','− 5.0','− 1.9','− 0.2','4.5'])assert.ok(split.includes(value+' kWh'));
+const partial=view({...example,reserve_soc:73},'0','tonight');
+assert.match(partial,/Safety buffer for starting<b>− 0.8 kWh/);
+assert.doesNotMatch(partial,/Conversion loss/);
+assert.match(view({...example,expected_above_minimum_at_cheap_kwh:0,expected_grid_supply_kwh:2},'0','tonight'),/2.0 kWh from the grid/);
+assert.match(view(example,'unavailable','tonight'),/Surplus reading unavailable/);
+assert.match(view({...example,event_spending_household:true},'4.532','tonight'),/approved event/);
+assert.doesNotMatch(cheap,/AC surplus for export/);
+console.log('Cheap window and surplus breakdown checks passed');

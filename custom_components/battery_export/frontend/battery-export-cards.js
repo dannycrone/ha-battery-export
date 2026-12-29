@@ -6,7 +6,7 @@ class BatteryExportCard extends HTMLElement {
   static getStubConfig(){return {entity:'sensor.battery_export_status',section:'battery'};}
   getCardSize(){return ['forecast','learning','data'].includes(this.config.section)?5:3;}
   getGridOptions(){return {columns:12,min_columns:6,rows:'auto'};}
-  set hass(hass){this._hass=hass;if(this.inputBusy)return;const state=hass.states[this.config.entity];const inputs=['switch.battery_export_enabled','sensor.battery_export_safe_export_kwh','number.battery_export_normal_reserve','time.battery_export_cheap_end'];if(this.lastState===state&&this.lastHass&&inputs.every(id=>this.lastHass.states[id]===hass.states[id])&&Date.now()-this.updated<3000)return;this.lastState=state;this.lastHass=hass;this.updated=Date.now();this.render();}
+  set hass(hass){this._hass=hass;if(this.inputBusy)return;const state=hass.states[this.config.entity];const inputs=['number.battery_export_efficiency','switch.battery_export_enabled','sensor.battery_export_safe_export_kwh','number.battery_export_normal_reserve','time.battery_export_cheap_end'];if(this.lastState===state&&this.lastHass&&inputs.every(id=>this.lastHass.states[id]===hass.states[id])&&Date.now()-this.updated<3000)return;this.lastState=state;this.lastHass=hass;this.updated=Date.now();this.render();}
   esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   n(v,d=1){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v).toFixed(d):'—';}
   when(v){return v?new Date(typeof v==='number'?v*1000:v).toLocaleString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';}
@@ -57,11 +57,11 @@ class BatteryExportCard extends HTMLElement {
         !ready?'Waiting for battery and reserve readings.':eligible?'Final checks apply before discharge.':a.reason;
       body=`<div class="overview"><div class="headline"><span class="pill">${this.esc(decision)}</span>
         <span class="level">${this.n(t.soc,0)}<small>%</small></span></div>
-        ${ready?`<p>${this.n(stored)} kWh stored · <b>${this.n(aboveMinimum)} kWh for home use</b> above ${this.n(floor,0)}%</p>
+        ${ready?`<p>${this.n(stored)} kWh stored · <b>${this.n(aboveMinimum)} kWh usable</b> above ${this.n(floor,0)}%</p>
         ${bar(stored,'Stored '+this.n(stored)+' kWh, usable '+this.n(aboveMinimum)+' kWh')}
-        <p class="legend">Dashed line = minimum${a.cheap_window_active?'':' · <span class="orange">Orange = reserved for home use</span>'}</p>
-        ${a.cheap_window_active?'':`<b>${headroom} kWh ${safe===0?'spare for export':'potential AC surplus'}</b>
-        <p class="brief">${held>=stored?'All usable charge is reserved for the house.':'Teal = surplus before losses. Home use reduces grid export.'}</p>`}`:''}
+        <p class="legend">Dashed line = minimum${a.cheap_window_active?'':` · <span class="orange">Orange = protected</span>${stored>held?' · <span>Teal = surplus</span>':''}`}</p>
+        ${a.cheap_window_active?'':`<div class="surplus">AC surplus for export</div><b class="amount">${headroom} kWh</b>
+        <p class="brief">${!Number.isFinite(safe)?'Surplus reading unavailable.':safe===0?'All usable charge is reserved for the house.':'This is the AC energy available across timed discharges. Home use during discharge reduces what reaches the grid.'}</p>`}`:''}
         <p class="brief">${this.esc(why)}</p></div>`;
     }
     if(section==='tonight'){
@@ -74,19 +74,34 @@ class BatteryExportCard extends HTMLElement {
       title='Forecast for '+(a.next_cheap?this.when(a.next_cheap).slice(-5):'—');
       const end=a.expected_stored_at_cheap_kwh;
       const excess=Math.max(0,stored-held);
-      const message=gridNeeded>0?'The house may need '+this.n(gridNeeded)+' kWh from the grid.':
-        expectedLeft<=0?'The forecast reaches the minimum.':
-        a.event_spending_household?'This forecast excludes extra discharge for the approved event.':
-        excess<=0?'All of this cushion is reserved for higher household use. None is spare for export.':
-        'Orange covers higher use and safety margins. Only teal can fund a new export.';
+      // Allocate only the cushion that exists. A larger target is not a forecast deficit.
+      const cushion=Number(expectedLeft);
+      const home=Math.min(cushion,Math.max(0,protectedKwh-(stored-cushion)));
+      const buffer=Math.min(cushion-home,a.reserve_buffer_kwh);
+      const loss=Math.max(0,excess-safe);
+      const eta=Number(this._hass.states['number.battery_export_efficiency']?.state);
+      const row=(name,value,kind='')=>`<div class="${kind}">${name}<b>${kind==='result'?headroom:(kind?'− ':'')+this.n(value)} kWh</b></div>`;
+      const breakdown=()=>{
+        if(a.event_spending_household)return 'This forecast excludes extra discharge for the approved event.';
+        if(!Number.isFinite(safe))return 'Surplus reading unavailable.';
+        if(gridNeeded>0||cushion<=0)return gridNeeded>0?'The house may need '+this.n(gridNeeded)+' kWh from the grid.':'The forecast reaches the minimum.';
+        if(excess>cushion+.005||safe>excess+.005||(!safe&&excess>.005))return 'Waiting for matching forecast and surplus readings.';
+        return `<div class="calc">
+          ${row('Forecast cushion',cushion)}
+          ${home>0?row('Held for higher home use',home,'held'):''}
+          ${buffer>0?row('Safety buffer for starting',buffer,'held'):''}
+          ${safe>0?row('Conversion loss'+(eta>0?' at '+this.n(eta,0)+'% efficiency':''),loss,'loss'):''}
+          ${row('AC surplus for export',safe,'result')}
+        </div>${safe===0?'<p>All of this cushion is reserved. None is spare for export.</p>':''}`;
+      };
       const solar=f.solar_credit_kwh>0?'Includes '+this.n(f.solar_credit_kwh)+' kWh of future solar credit.':
         'Future solar is excluded until enough forecasts have been checked.';
       body=!ready||end==null||expectedLeft==null?'Forecast unavailable.':
         `<div class="overview"><div class="headline"><span class="pill">Without further export</span><span class="level">${this.n(100*end/cap,0)}<small>%</small></span></div>
         <p>${this.n(end)} kWh left · <b>${this.n(expectedLeft)} kWh cushion</b> above ${this.n(floor,0)}%</p>
         ${bar(end,'Forecast '+this.n(end)+' kWh including the minimum',Math.max(cap*floor/100,end-excess))}
-        <p class="legend">Dashed line = minimum · <span class="orange">Orange = reserved for home use</span></p></div>
-        <p style="font-weight:600">${message}</p>
+        <p class="legend">Dashed line = minimum · <span class="orange">Orange = protected</span>${stored>held?' · <span>Teal = surplus</span>':''}</p></div>
+        ${breakdown()}
         <small>Expected household use from now · ${this.n(a.expected_household_kwh)} kWh. ${solar}</small>
         <details><summary>How the controller decides</summary>
         <p>Household use and forecast error are AC energy. Battery figures include conversion losses. The error allowance protects against higher use.</p>
@@ -112,7 +127,14 @@ class BatteryExportCard extends HTMLElement {
     if(section==='data'){title='Your recoverable energy record';body=`<div class="metrics"><div><b>${ar.days||0}</b><small>calendar dates</small></div><div><b>${ar.hours||0}</b><small>hourly records</small></div></div><p>${this.esc(ar.from_date)} → ${this.esc(ar.to_date)}</p><p>Original readings stay unchanged. EV-separated demand, operating context and event annotations are separate records.</p><div class="downloads">${[['learning-backup.zip','Full learning backup'],['demand-attribution.csv','House / EV / ASHP hourly CSV'],['demand-daily.csv','Daily demand CSV'],['hourly.csv','Original measured energy CSV'],['yearly.csv','Yearly measured totals CSV'],['heating-context.csv','Curated heating channels CSV'],['ashp-reconstruction.csv','Estimated ASHP CSV']].map(([file,label])=>`<button data-download="${file}">${label}</button>`).join('')}</div><p><label class="upload">Restore learning ZIP / hourly CSV<input type="file" id="restore" accept=".zip,.csv"></label></p><p><label class="upload">Import ecoNET history CSV<input type="file" id="econet" accept=".csv"></label></p><small>Imports require administrator access and disabled export. Save the learning ZIP off the HA device. Unused ecoNET channels are discarded.</small>`;}
     const open=this.shadowRoot.querySelector('details[open]');const wasOpen=!!open;
     const expanded=this.shadowRoot.querySelector('details[open]');
-    this.shadowRoot.innerHTML=`<style>:host{display:block}ha-card{padding:24px;border-radius:18px;background:var(--ha-card-background,#192538);height:auto;border:1px solid var(--divider-color,#344256);box-shadow:none}h2{font-size:19px;margin:0 0 18px;font-weight:600}p{line-height:1.55}small{display:block;color:var(--secondary-text-color,#a9b6c8);line-height:1.5}.lead{font-size:20px}.headline{display:flex;justify-content:space-between;align-items:center;margin:0 0 22px}.pill{font-size:13px;background:#75d3c314;border:1px solid #75d3c32b;padding:6px 12px;border-radius:20px;color:var(--primary-text-color)}.level{font-size:44px;white-space:nowrap;display:inline-flex;align-items:baseline;gap:2px;line-height:1}.level small{font-size:21px;display:inline;color:inherit}.brief{font-size:14px;color:var(--secondary-text-color);margin-bottom:0}.overview .metrics{margin-bottom:16px}dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 18px;font-size:14px}dt{color:var(--secondary-text-color,#a9b6c8)}dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;max-width:38ch}.soc{font-size:38px;display:flex;justify-content:flex-end;align-items:baseline;white-space:nowrap;gap:2px;margin:-47px 0 20px}.soc span{font-size:19px}.bar-value{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;border-radius:5px;padding:2px 7px;font-size:12px;font-weight:600;line-height:18px;background:#102330d9;color:#fff;pointer-events:none}.overview .bar{height:34px}.bar{height:26px;border-radius:7px;position:relative;overflow:hidden;background:#2b3549}.fill{height:100%;background:linear-gradient(90deg,#509695,#79d4c2)}.zone{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(125deg,#ffffff20 0 3px,transparent 3px 7px)}.floor{position:absolute;top:0;bottom:0;border-left:2px dashed #fff}.reserve{position:absolute;top:0;bottom:0;border-left:3px solid #efac7c}.legend{font-size:12px;color:var(--secondary-text-color,#a9b6c8);line-height:1.6}.legend span{color:#76d3c3}.legend .orange{color:#efac7c}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}.metrics b{font-size:28px;display:block;margin-bottom:5px}.explain{padding:14px;border-radius:10px;background:#75d3c30a;font-size:13px}svg{width:100%;overflow:visible}svg text{font-size:12px;fill:var(--secondary-text-color,#a9b6c8)}details{margin-top:20px}summary{cursor:pointer;color:#76d3c3}details p{font-size:13px}.downloads{display:grid;gap:8px}button,.upload{font:inherit;color:var(--primary-text-color);background:var(--secondary-background-color,#26374b);border:1px solid var(--divider-color);border-radius:9px;padding:12px;cursor:pointer;text-align:left}.upload{display:block}input[type=file]{max-width:100%;margin-top:10px}.message{color:#76d3c3;font-size:13px}@media(max-width:500px){ha-card{padding:17px}.soc{font-size:30px}h2{max-width:65%;font-size:17px}dl{gap:12px}.metrics b{font-size:25px}}</style><ha-card><h2>${this.esc(this.config.title||title)}</h2>${body}<p class="message" aria-live="polite">${this.esc(this.message||'')}</p></ha-card>`;
+    this.shadowRoot.innerHTML=`<style>
+      .surplus,.calc .result{color:#85dacb;font-weight:600}
+      .surplus{margin-top:22px}.amount{font-size:34px;display:block;margin-top:4px}
+      .calc{font-variant-numeric:tabular-nums;margin:16px 0}
+      .calc div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+      .calc b{white-space:nowrap}.calc .held{color:#efac7c}
+      .calc .result{border-top:1px solid #455568;margin-top:6px;padding-top:10px}
+      :host{display:block}ha-card{padding:24px;border-radius:18px;background:var(--ha-card-background,#192538);height:auto;border:1px solid var(--divider-color,#344256);box-shadow:none}h2{font-size:19px;margin:0 0 18px;font-weight:600}p{line-height:1.55}small{display:block;color:var(--secondary-text-color,#a9b6c8);line-height:1.5}.lead{font-size:20px}.headline{display:flex;justify-content:space-between;align-items:center;margin:0 0 22px}.pill{font-size:13px;background:#75d3c314;border:1px solid #75d3c32b;padding:6px 12px;border-radius:20px;color:var(--primary-text-color)}.level{font-size:44px;white-space:nowrap;display:inline-flex;align-items:baseline;gap:2px;line-height:1}.level small{font-size:21px;display:inline;color:inherit}.brief{font-size:14px;color:var(--secondary-text-color);margin-bottom:0}.overview .metrics{margin-bottom:16px}dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 18px;font-size:14px}dt{color:var(--secondary-text-color,#a9b6c8)}dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;max-width:38ch}.soc{font-size:38px;display:flex;justify-content:flex-end;align-items:baseline;white-space:nowrap;gap:2px;margin:-47px 0 20px}.soc span{font-size:19px}.bar-value{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;border-radius:5px;padding:2px 7px;font-size:12px;font-weight:600;line-height:18px;background:#102330d9;color:#fff;pointer-events:none}.overview .bar{height:34px}.bar{height:26px;border-radius:7px;position:relative;overflow:hidden;background:#2b3549}.fill{height:100%;background:linear-gradient(90deg,#509695,#79d4c2)}.zone{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(125deg,#ffffff20 0 3px,transparent 3px 7px)}.floor{position:absolute;top:0;bottom:0;border-left:2px dashed #fff}.reserve{position:absolute;top:0;bottom:0;border-left:3px solid #efac7c}.legend{font-size:12px;color:var(--secondary-text-color,#a9b6c8);line-height:1.6}.legend span{color:#76d3c3}.legend .orange{color:#efac7c}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}.metrics b{font-size:28px;display:block;margin-bottom:5px}.explain{padding:14px;border-radius:10px;background:#75d3c30a;font-size:13px}svg{width:100%;overflow:visible}svg text{font-size:12px;fill:var(--secondary-text-color,#a9b6c8)}details{margin-top:20px}summary{cursor:pointer;color:#76d3c3}details p{font-size:13px}.downloads{display:grid;gap:8px}button,.upload{font:inherit;color:var(--primary-text-color);background:var(--secondary-background-color,#26374b);border:1px solid var(--divider-color);border-radius:9px;padding:12px;cursor:pointer;text-align:left}.upload{display:block}input[type=file]{max-width:100%;margin-top:10px}.message{color:#76d3c3;font-size:13px}@media(max-width:500px){ha-card{padding:17px}.soc{font-size:30px}h2{max-width:65%;font-size:17px}dl{gap:12px}.metrics b{font-size:25px}}</style><ha-card><h2>${this.esc(this.config.title||title)}</h2>${body}<p class="message" aria-live="polite">${this.esc(this.message||'')}</p></ha-card>`;
     if(expanded)this.shadowRoot.querySelector('details')?.setAttribute('open','');
     if(wasOpen&&this.shadowRoot.querySelector('details'))this.shadowRoot.querySelector('details').open=true;
     this.shadowRoot.querySelectorAll('[data-download]').forEach(b=>b.onclick=()=>this.download(b.dataset.download));
