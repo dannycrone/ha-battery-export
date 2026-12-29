@@ -8,4 +8,4 @@ Protection levels are unchanged: extra caution uses the existing 99th percentile
 
 The separate temporary reserve override continues to use `override_hours`, labelled **Temporary reserve override duration**. Changing that duration does not shorten or extend Protect tonight. Turning Protect tonight off clears its deadline.
 
-Recovery: restore the preceding component source and restart HA while export is disabled. Existing learned history and energy archives are unaffected. The controller's established restart policy still disarms export; this timing change does not alter that policy.
+Recovery: restore the preceding component source and restart HA while export is disabled. Existing learned history and energy archives are unaffected. Since v1.6.4 the saved Export switch is preserved across restarts, with a separate startup safety gate. New installations remain off by default.

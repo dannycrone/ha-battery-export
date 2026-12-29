@@ -155,11 +155,19 @@ class Controller:
         self.stopping = False
         self.heartbeat = 0
         self.started = False
+        self.startup_pending = False
+        self.startup_at = 0
+        self.startup_reason = ''
+        self.startup_forecast_checked = False
         self.total_net_export = self.total_revenue = 0
         self.simulation_result = 'Not run'
         self.event_meter=EventMeter()
 
     async def load(self):
+        self.startup_pending=True
+        self.startup_at=clock.time()
+        self.startup_reason='Waiting for fresh post-start inverter readings'
+        self.startup_forecast_checked=False
         d = await self.store.async_load() or {}
         # Validate restored settings against the same supported entity bounds.
         for k,v in d.get('settings',{}).items():
@@ -168,7 +176,8 @@ class Controller:
                     self.settings[k] = self.validate(k,v)
                 except (ValueError, TypeError):
                     pass
-        self.settings['enabled'] = False  # explicit re-arm after every Core restart
+        # Preserve the validated saved choice. A new/malformed setting keeps the
+        # default False; startup readiness is a separate command gate.
         self.session = d.get('session')
         self.override_end = d.get('override_end',0)
         self.protect_end = d.get('protect_end',0)
@@ -199,7 +208,7 @@ class Controller:
                 model=json.loads(path.read_text(encoding='utf-8')) if path.exists() else None
                 return model if model and model.get('demand_scope')=='house_ex_ev_v1' else None
             self.profile=await self.hass.async_add_executor_job(initial_profile)
-        self.add_log('Started disabled; prior owned session will be reconciled')
+        self.add_log('Restored export '+('enabled' if self.settings['enabled'] else 'disabled')+'; startup checks and owned-session reconciliation pending')
         await self.save()
 
     def data(self):
@@ -317,6 +326,7 @@ class Controller:
             _LOGGER.warning('Historical forecast refresh failed: %s',err)
         finally:
             self.refreshing_profile=False
+            self.startup_forecast_checked=True
             self.publish()
 
     @callback
@@ -460,9 +470,65 @@ class Controller:
             p['run']=False
             p['reason']='Legacy battery dump automation must stay disabled'
             p['continue_run']=False;p['continue_reason']=p['reason']
+        p['startup_ready']=not self.startup_pending
+        p['startup_reason']=self.startup_reason
+        if self.startup_pending:
+            p['run']=p['continue_run']=False
+            if self.settings['enabled'] and not self.fault:
+                p['reason']=p['continue_reason']=self.startup_reason
+                p['mode']='Waiting'
         return p
 
+    async def reconcile_startup(self,t,p):
+        """Never start/resume a command here. Observe, reconcile, then release gate."""
+        required=('soc','load','solar','battery','grid','status','remaining')
+        for key in required:
+            st=self.hass.states.get(self.sources[key])
+            stamp=getattr(st,'last_reported',st.last_updated).timestamp() if st else 0
+            if t.get(key) is None or not st or stamp<=self.startup_at:
+                self.startup_reason='Waiting for fresh post-start inverter readings'
+                return
+        now=clock.time()
+        if self.session:
+            owner=self.session
+            valid=isinstance(owner,dict) and all(isinstance(owner.get(k),(int,float)) and math.isfinite(owner[k]) for k in ('issued','expires','deadline')) and bool(owner.get('window_key'))
+            if not valid:
+                self.fault='Invalid restored discharge ownership; review required'
+                self.session=None
+                self.add_log(self.fault)
+                await self.save()
+            elif t['status']=='idle' and t['remaining']==0:
+                if owner.get('stopping') and any(getattr(self.hass.states.get(self.sources[k]),'last_reported',self.hass.states.get(self.sources[k]).last_updated).timestamp()<=owner.get('last_stop',0) for k in ('status','remaining')):
+                    self.startup_reason='Waiting for post-stop idle and zero-timer confirmation'
+                    return
+                self.session=None;self.last_finish=now
+                self.last_confirmation=dt_util.now().isoformat()+' startup: fresh idle and zero timer'
+                self.add_log('Prior owned discharge reconciled idle; it will not be resumed')
+                await self.save()
+            elif t['status']=='fast_charging':
+                self.session=None
+                self.add_log('Startup released old ownership: unrelated fast charge left alone')
+                await self.save()
+            elif (t['status']=='fast_discharging' and now<=owner['expires']+self.settings['freshness_seconds']
+                    and t['remaining']<=max(0,owner['expires']-now)+90):
+                self.startup_reason='Reconciling previously owned timed discharge'
+                await self.stop_owned(self.startup_reason)
+                return
+            else:
+                self.fault='Restored session cannot be attributed to active inverter operation; review required'
+                self.session=None
+                self.add_log(self.fault)
+                await self.save()
+        if self.settings['dynamic_reserve'] and (not self.startup_forecast_checked or not p.get('history_ready')):
+            self.startup_reason='Waiting for a checked valid household reserve forecast'
+            return
+        self.startup_pending=False
+        self.startup_reason='Startup checks passed'
+        self.add_log('Startup checks passed; saved export choice retained')
+        await self.save()
+
     async def tick(self, force=False):
+        if self.stopping: return
         if self.lock.locked(): return
         async with self.lock:
             try:
@@ -488,6 +554,9 @@ class Controller:
         p = self.make_plan(t)
         self.plan = p
         now = clock.time()
+        if self.startup_pending:
+            await self.reconcile_startup(t,p)
+            return  # a new command can only be considered on a later tick
         if self.session:
             owner = self.session
             if now > owner['expires'] + self.settings['freshness_seconds'] and t['status'] == 'fast_discharging':
@@ -563,7 +632,7 @@ class Controller:
 
     async def start_owned(self,p):
         # Final gate, immediately before journal and command. Never called by simulation.
-        if not self.settings['enabled'] or self.settings['mode']=='Disabled' or self.fault: return
+        if not self.settings['enabled'] or self.settings['mode']=='Disabled' or self.fault or self.startup_pending or self.stopping: return
         now=clock.time()
         minutes=int(p['command_minutes'])
         if not 1<=minutes<=5: return
@@ -627,12 +696,16 @@ class Controller:
 
     async def watchdog(self,now):
         """Independent 5s safety evaluator; can stop if planner errors or stalls."""
-        if not self.session: return
+        if not self.session or self.stopping: return
         if self.lock.locked(): return  # service is independently bounded to 20s
         async with self.lock:
             try:
                 t=self.telemetry()
                 p=self.make_plan(t)
+                if self.startup_pending:
+                    await self.reconcile_startup(t,p)
+                    self.publish()
+                    return
                 why=None
                 if not self.settings['enabled']: why='Disabled'
                 elif self.session.get('stopping'): why=self.session.get('stop_reason','Stopping')
@@ -716,7 +789,7 @@ class Controller:
         await self.hass.async_add_executor_job(write)
 
     async def shutdown(self,event=None):
-        self.settings['enabled']=False
+        self.stopping=True  # gate queued/new work without overwriting user choice
         self.manual_end=0
         for unsub in self.unsubs: unsub()
         async with self.lock:

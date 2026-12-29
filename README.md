@@ -17,7 +17,7 @@ without an Axle account. Axle Self Dispatch is an optional future event input.
    The dashboard and its resource are created automatically. Existing edited
    dashboards are preserved; there is no YAML or resource file to copy.
 4. Enter actual tariff rates (new-install defaults deliberately block ordinary export), then review the equipment limits, active tariffs and household reserve before
-   enabling export. Master starts off and returns off on restart.
+   enabling export. Master starts off on a new installation. Later restarts preserve your saved choice and wait for startup safety checks before scheduled operation.
 
 The integration is shown under Devices & services. Marketplace manages downloads
 and updates; these are separate Home Assistant pages. Legacy HACS links also open

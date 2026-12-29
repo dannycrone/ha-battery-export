@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.4
+
+- Preserve the validated saved master enable choice across restarts. New installations and invalid saved settings remain disabled by default.
+- Independently gate all new starts until fresh post-start SOC, power, status and timer reports arrive and a checked valid reserve forecast is loaded.
+- Reconcile interrupted owned sessions before later scheduled commands; do not resume manual requests or old event approvals. Confirm post-stop idle/timer reports and honour cooldown.
+- Keep faults latched, leave unrelated inverter operations alone and require review for unattributable/malformed restored ownership. Startup checks never start a discharge themselves.
+
 ## 1.6.3
 
 - Protect tonight expires at the next configured cheap charging start, including activation during an existing cheap window. Absolute deadlines persist across restarts and expire without rolling forward.

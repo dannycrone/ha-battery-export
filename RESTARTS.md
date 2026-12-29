@@ -1,0 +1,13 @@
+# Restart behaviour (1.6.4)
+
+The controller preserves the saved Export switch across Home Assistant restarts. An explicit off stays off; a saved on stays on. Fresh installations and invalid saved enable values stay off by default. This does not arm export automatically after an upgrade when its current saved setting is off.
+
+The switch represents the user's permission, not permission to send an immediate command during startup. New starts remain gated until SOC, household/solar/battery/grid power, native fast-operation status and remaining timer have each reported after this controller started. Normal sensor freshness limits still apply. With dynamic reserve enabled, the controller also waits for its initial forecast check and a valid remaining-household forecast. An audited conservative historical fallback can satisfy forecast readiness when the weather model cannot be used; unavailable or stale reserve data continues to block starts.
+
+Previously owned timed discharge is reconciled before later scheduled operation. Fresh idle plus zero timer clears ended ownership without a redundant inverter stop. A still-attributable owned discharge is stopped and post-stop idle/timer reports are required; cooldown still applies afterwards. Unrelated charging is left alone. A malformed lease, expired/unattributable active discharge or retained command fault requires review. Nothing is blindly resumed. The inverter's bounded timer remains the backstop during HA downtime.
+
+Startup checks and the independent watchdog never start a discharge themselves. A later normal planning tick may start a new bounded scheduled command if enabled, within its window, with safe surplus and all existing gates satisfied. Manual timed requests and per-event approvals are not restored. Existing reserve overrides, Protect tonight deadlines and fault latches retain their established persistence rules.
+
+`startup_ready` and `startup_reason` appear in the status sensor attributes. While enabled and awaiting checks, the controller reports Waiting with the specific startup reason. If the Export switch is off, it continues to report Disabled.
+
+Offline runtime checks exercise the real controller class with fake HA storage/readings and an unreachable fake inverter. They cover saved on/off/invalid settings, new installs, post-start reports, forecast readiness, final command gate, faults, interrupted/ended/malformed ownership, unrelated charging, post-stop confirmations, cooldown and watchdog startup handling. No physical discharge is required to verify setting retention: select operating mode Disabled before a restart test and restore the prior settings afterwards.
