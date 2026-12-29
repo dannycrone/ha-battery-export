@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.4 frontend correction
+
+- During an active cheap window, show its configured end time and paused export instead of misleading zero-use and end-of-window battery projections. Restore the normal remaining-demand card outside the cheap window.
+- Show Paused instead of a numerical export-surplus estimate during cheap charging. Forecast, reserve, command logic and enable state are unchanged; no HA restart is required.
+
 ## 1.6.4
 
 - Preserve the validated saved master enable choice across restarts. New installations and invalid saved settings remain disabled by default.
