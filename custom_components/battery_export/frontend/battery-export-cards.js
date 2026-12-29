@@ -117,6 +117,24 @@ class BatteryExportCard extends HTMLElement {
     }
     if(section==='model_summary'){
       title='Learning progress';body=this.rows([['Measured household hours',l.demand_attribution?.measured_ev_hours||0],['Solar training hours',m.counts?.solar||0],['Trained through',this.esc(l.trained_through||'Waiting')],['Live validation',l.live_validation_days?l.live_validation_days+' completed windows':'Building evidence']])+`<small>Each component uses the model that performs best on held-out data. Older records are retained; missing measurements are not invented.</small>`;
+      const sh=a.shadow_forecast;
+      if(sh?.status){
+        const kwh=x=>this.n(x,2)+' kWh';
+        body+='<h2 style="margin-top:24px">Shadow forecast</h2><small>Observation only. Export decisions still use the existing controller.</small>';
+        if(sh.hybrid!=null){
+          body+=`<p>Expected home use until ${this.when(sh.end)} · forecast made ${this.when(sh.issued)}</p>`;
+          body+=this.rows([['Controller',kwh(sh.production)],['Similar days',kwh(sh.analog)],['Shadow estimate',kwh(sh.hybrid)]]);
+          body+=`<p>${this.n(sh.share*100,0)}% weight on ${this.n(sh.matches,0)} similar days. The remaining weight uses the controller forecast.</p>
+            <details><summary>Which days and heating settings?</summary>
+            <p>Closest weighted matches for the same hours. Forecast average ${this.n(sh.target_c)} °C. Matching also considers weekday, cloud, season, recent use and heating demand.</p>
+            ${this.rows(sh.examples.map(x=>[x.day+' · '+this.n(x.temp)+' °C',kwh(x.kwh)+' · '+this.n(x.weight)+'%']))}
+            <p>Scheduled targets during this window, downstairs / upstairs</p>
+            ${sh.schedules.map(([down,up,water,pump])=>`<p>${this.n(down)} / ${this.n(up)} °C · hot water ${water==null?'unknown':water?'scheduled':'outside schedule'} · heat pump ${pump==null?'unknown':pump?'scheduled':'outside schedule'}</p>`).join('')}
+            <small>Older comparisons use measured temperatures where past schedules are unavailable. Recent daily use over 3, 7 and 14 days is ${sh.trends.map(kwh).join(' / ')}.</small></details>`;
+        }else body+='<p>'+this.esc(sh.status)+'</p>';
+        body+=`<p>${this.n(sh.scored||0,0)} complete live comparisons · ${this.n(sh.pending||0,0)} pending</p>`;
+        if(sh.scored)body+=this.rows([['Controller mean absolute error',kwh(sh.production_mae)],['Shadow mean absolute error',kwh(sh.hybrid_mae)]]);
+      }
     }
     if(section==='status'){title='Next scheduled export';body=this.rows([['Starts',this.when(a.next_export)],['Cheap charging',this.when(a.next_cheap)],['Status',this.esc(a.reason)]]);}
     if(section==='reserve'){title='Keep enough for tonight';body=`<p>From now until ${this.when(a.next_cheap)}. <b>EV charging excluded.</b></p>${this.rows([['Expected household total',this.n(f.expected_kwh)+' kWh'],['ASHP part',this.n(f.heating_kwh)+' kWh'],['Other household use',this.n(f.other_kwh)+' kWh'],['Model error allowance',this.n(f.model_uncertainty_kwh??f.uncertainty_kwh)+' kWh'],['Historical floor uplift',this.n(f.historical_floor_uplift_kwh||0)+' kWh'],['Conversion allowance',this.n(Math.max(0,(Number(a.demand_kwh)||0)-(Number(f.required_kwh)||0)))+' kWh'],['Solar credit',this.n(f.solar_credit_kwh||0)+' kWh']])}<details><summary>Why this allowance?</summary><p>${this.esc(f.learning_mode)}. New EV-separated targets start a fresh live validation record. Ordinary protection retains the dated household floor until qualified.</p>${(f.calibration_window?.largest_errors||[]).map(r=>`<p><b>${r.date}</b>: actual ${this.n(r.actual_kwh)} vs predicted ${this.n(r.predicted_kwh)} kWh; ASHP ${this.n(r.actual_heat_kwh)} vs ${this.n(r.predicted_heat_kwh)}; other excluding EV ${this.n(r.actual_other_kwh)} vs ${this.n(r.predicted_other_kwh)}.</p>`).join('')}<small>Retrospective whole-window errors using archived 24h weather forecasts, separately from live scores.</small></details>`;}

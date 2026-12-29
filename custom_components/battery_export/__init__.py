@@ -103,6 +103,11 @@ async def async_setup_entry(hass, entry):
     hass.services.async_register(DOMAIN,'backfill_history',ctrl.backfill_service,schema=vol.Schema({}))
     async def start(event=None):
         await ctrl.start()
+        try:
+            from .shadow_runtime import attach
+            await attach(ctrl)
+        except Exception:
+            _LOGGER.exception('Optional forecast observer unavailable')
     if hass.is_running:
         await start()
     else:
@@ -336,6 +341,30 @@ class Controller:
 
     async def periodic(self, now):
         await self.tick()
+
+        # One representative grid sensor refreshes the shared Hanchu power
+        # coordinator (grid, battery, timer and status). Never hold the arbiter
+        # lock for polling. A refresh by itself is not confirmation.
+        owner = self.session
+        if (not owner or self.stopping or self.startup_pending or self.lock.locked()
+                or owner.get('confirmed') or owner.get('stopping') or self.fault
+                or not self.settings['enabled']):
+            return
+        elapsed = clock.time()-owner['issued']
+        attempt = owner.get('confirmation_polls',0)
+        if (attempt >= 2 or elapsed < (30,65)[attempt]
+                or elapsed >= self.settings['confirmation_seconds']
+                or clock.time() >= min(owner['deadline'],owner['expires'])-5):
+            return
+        owner['confirmation_polls'] = attempt+1
+        try:
+            await asyncio.wait_for(self.hass.services.async_call(
+                'homeassistant','update_entity',{'entity_id':self.sources['grid']},
+                blocking=True), timeout=12)
+        except Exception as err:
+            _LOGGER.warning('Confirmation sensor refresh failed: %s',type(err).__name__)
+        if self.session is owner and not self.stopping:
+            await self.tick()
 
     def read(self, key, numeric=True):
         state = self.hass.states.get(self.sources[key])
@@ -817,6 +846,6 @@ class Controller:
             'simulation':self.simulation_result,
             'event_estimates':self.event_meter.summaries(),
             'telemetry':self.telemetry(),
-            'learning':self.learner.diagnostics(),'archive':self.archive_info,'history_import':self.cloud_history.status,
+            'shadow_forecast':getattr(self,'shadow_report',{}),'learning':self.learner.diagnostics(),'archive':self.archive_info,'history_import':self.cloud_history.status,
             'equipment_note':'40.96 kWh installed ceiling; native 12 kW fast discharge; DNO limit 12 kW user confirmed; thresholds cannot enforce a lower inverter setpoint',
             'reserve_note':'Ordinary/manual export retains household need. Confirmed profitable Axle events may replace later household energy with imports above the authorised emergency floor. Protect tonight retains household need.'}

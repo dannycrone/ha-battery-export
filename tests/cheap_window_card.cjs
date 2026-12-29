@@ -61,3 +61,13 @@ assert.match(view(example,'unavailable','tonight'),/Surplus reading unavailable/
 assert.match(view({...example,event_spending_household:true},'4.532','tonight'),/approved event/);
 assert.doesNotMatch(cheap,/AC surplus for export/);
 console.log('Cheap window and surplus breakdown checks passed');
+const observation={status:'Shadow only',issued:'2026-12-29T20:18:00Z',end:1798587000,production:5.871,
+ analog:5.443,hybrid:5.443,share:1,matches:24,examples:[{day:'2026-12-08',kwh:3.41,temp:8.9,weight:7.8}],
+ schedules:[[22.5,20.5,false,true],[22.5,19,false,true]],trends:[56,52,54],scored:0,pending:1};
+const shadow=view({shadow_forecast:observation},'0','model_summary');
+assert.match(shadow,/Observation only/);
+assert.match(shadow,/5.44 kWh/);
+assert.match(shadow,/2026-12-08/);
+assert.match(shadow,/19.0 °C/);
+assert.equal(view({...cautious,shadow_forecast:observation}),view(cautious));
+console.log('Shadow forecast display and separation passed');
