@@ -54,3 +54,11 @@ entity registry. Original sensor/inverter integrations need their own restoratio
 
 Your readings, source mappings, account credentials and learning archives are
 local to your installation and are not included in this source repository.
+
+## Reading the two battery bars
+
+Both bars use full battery capacity. The dashed line marks the minimum. Orange shows only stored energy held back above that minimum, including the extra margin for starting a command. Empty space never counts as surplus. Teal shows potential battery surplus before losses. The forecast bar carries that split forward under the no-export assumption, using the current protection decision. It does not predict a later controller decision.
+
+The potential AC figure uses the safe-export sensor. It deducts the reaction buffer and start deadband and accounts for efficiency. It is neither a dispatch instruction nor a net meter prediction. The controller checks whether a whole segment fits and applies schedule, price, telemetry, ownership and power checks. An owned segment has separate continuation rules. Forecast details show the error allowance separately from household consumption.
+
+Run the offline display checks with `node tests/cheap_window_card.cjs` and `node tests/dashboard_setup.cjs`.
