@@ -578,8 +578,9 @@ class Controller:
             if t['status'] is None or t.get('remaining') is None:
                 await self.stop_owned('Status/telemetry unavailable')
                 return
-            if t['status']=='idle' and now>owner['issued']+10:
-                if not owner.get('confirmed'): self.fault='Discharge ended without physical start confirmation'
+            # Idle can be a pre-command poll. Retain ownership through
+            # confirmation, including the running gates and timeout below.
+            if owner.get('confirmed') and t['status']=='idle' and t['remaining']==0:
                 self.add_log('Timed discharge ended; idle confirmed')
                 self.last_confirmation=dt_util.now().isoformat()+' idle'
                 self.session=None
@@ -594,16 +595,16 @@ class Controller:
                 battery_state=self.hass.states.get(self.sources['battery'])
                 grid_state=self.hass.states.get(self.sources['grid'])
                 new_reports=all(st and getattr(st,'last_reported',st.last_updated).timestamp()>owner['issued'] for st in (status_state,battery_state,grid_state))
+                if now-owner['issued']>self.settings['confirmation_seconds']:
+                    self.fault='Start not physically confirmed before timeout'
+                    await self.stop_owned(self.fault)
+                    return
                 if new_reports and t['status']=='fast_discharging' and t.get('battery') is not None and t['battery'] < -200 and t.get('grid') is not None and t['grid'] < -200:
                     owner['confirmed']=True
                     self.last_confirmation=dt_util.now().isoformat()+' fast discharge and net export observed'
                     self.add_log('Physical start confirmed by fresh status, battery power and grid export')
                     await self.journal('physical_start_confirmed',owner['mode'],owner['issued'],now)
                     await self.save()
-                elif now-owner['issued']>self.settings['confirmation_seconds']:
-                    self.fault='Start not physically confirmed before timeout'
-                    await self.stop_owned(self.fault)
-                    return
             why=None
             if not p.get('continue_run',p['run']): why=p.get('continue_reason',p['reason'])
             elif p.get('window_key')!=owner['window_key'] or p['mode']!=owner['mode']: why='Mode or event timing changed'

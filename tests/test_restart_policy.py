@@ -59,6 +59,22 @@ class RestartPolicyTests(unittest.IsolatedAsyncioTestCase):
         for k,v in dict(soc=90,load=2000,solar=0,battery=-2000,grid=0,status=status,remaining=remaining).items():
             d=datetime.fromtimestamp(stamp,timezone.utc)
             c.hass.states.values[c.sources[k]]=types.SimpleNamespace(state=str(v),last_reported=d,last_updated=d)
+    async def test_initial_idle_is_not_end_of_unconfirmed_segment(self):
+        c=await self.make()
+        c.startup_pending=False
+        await c.start_owned(c.make_plan({}))
+        c.session['issued']=clock.time()-20
+        self.readings(c)
+        await c._tick(True)
+        self.assertFalse(c.fault)
+        self.assertFalse(c.session['confirmed'])
+        c.session['issued']=clock.time()-64
+        self.readings(c,status='fast_discharging',remaining=58)
+        c.hass.states.values[c.sources['grid']].state='-10691'
+        await c._tick(True)
+        self.assertTrue(c.session['confirmed'])
+        self.assertEqual(c.calls,[('fast_discharge',2)])
+
     async def test_saved_enabled_disabled_and_invalid_setting(self):
         for value,expected in [(True,True),(False,False),('invalid',False)]:
             c=await self.make(value)

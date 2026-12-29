@@ -9,3 +9,5 @@ Once a segment is owned, the arbiter and independent watchdog use running-safety
 Forecast changes can legitimately stop a segment early. The change suppresses artificial threshold chatter; it does not promise every command will run its full duration or relax hard stops. Commands are not kept running to satisfy a minimum runtime when doing so would violate safety.
 
 Replay estimates assume household load would be unchanged, native commands and stop requests succeed, and physical state confirmation arrives. They are not records of discharge and cannot certify command latency or physical inverter behaviour. No live inverter test is performed by offline tests.
+
+An initial idle report can predate execution of a successful command. While waiting for fresh fast-discharge status, battery output and metered grid export, keep ownership and enforce the normal running safety gates, watchdog and deadline. Require physical evidence within the confirmation interval. On timeout latch the fault and follow the owned stop path. Only a confirmed session can end normally on idle with zero time remaining.
