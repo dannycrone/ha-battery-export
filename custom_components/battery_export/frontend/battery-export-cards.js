@@ -1,5 +1,5 @@
 /* Small, independently editable Lovelace cards. Dispatch remains in the integration. */
-const BE_SECTIONS=['overview','tonight','power','export_today','model_summary','status','battery','reserve','forecast','learning','event','activity','data'];
+const BE_SECTIONS=['overview','tonight','power','export_today','yesterday','model_summary','status','battery','reserve','forecast','learning','event','activity','data'];
 class BatteryExportCard extends HTMLElement {
   setConfig(config){if(!BE_SECTIONS.includes(config.section||'battery'))throw Error('Unknown battery export section');this.config={entity:'sensor.battery_export_status',...config};if(!this.shadowRoot)this.attachShadow({mode:'open'});}
   static getConfigElement(){return document.createElement('battery-export-card-editor');}
@@ -11,6 +11,92 @@ class BatteryExportCard extends HTMLElement {
   n(v,d=1){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v).toFixed(d):'—';}
   when(v){return v?new Date(typeof v==='number'?v*1000:v).toLocaleString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';}
   rows(items){return `<dl>${items.map(([k,v])=>`<dt>${this.esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;}
+  pounds(gbp){
+    if(!Number.isFinite(gbp))return '—';
+    const x=Math.abs(gbp);
+    return (gbp<0?'−':'')+'£'+this.n(x,x>0&&x<0.1?4:2).replace(/(\.\d\d)0{1,2}$/,'$1').replace(/(\.\d{3})0$/,'$1');
+  }
+  yesterdayRange(now){
+    // London midnight may be 23:00 UTC on the preceding date.
+    const zone={timeZone:'Europe/London'};
+    const [day,month,year]=now.toLocaleDateString('en-GB',zone).split('/').map(Number);
+    const midnight=d=>{
+      const utc=Date.UTC(year,month-1,d);
+      const hour=Number(new Date(utc).toLocaleTimeString('en-GB',{...zone,hour:'2-digit',hourCycle:'h23'}));
+      return utc-hour*3600000;
+    };
+    return [midnight(day-1),midnight(day)];
+  }
+  dailyTotals(data,ids,start,end){
+    const states=this._hass.states;
+    const number=key=>parseFloat(states['number.battery_export_'+key]?.state);
+    const clock=key=>states['time.battery_export_'+key]?.state?.slice(0,5);
+    const low=number('night_price')/100,high=number('day_price')/100,sell=number('export_price')/100;
+    const standing=number('standing_charge')/100,eta=number('efficiency')/100;
+    const from=clock('cheap_start'),to=clock('cheap_end');
+    const series=ids.map(id=>new Map((data[id]||[]).map(r=>[Number(r.start),r.change])));
+    const events=Object.keys(states).filter(id=>id.startsWith('event.octopus_energy_electricity_')&&id.endsWith('_previous_day_rates'));
+    const prices=exp=>{
+      const matches=events.filter(id=>id.endsWith('_export_previous_day_rates')===exp);
+      const values=matches.length===1?states[matches[0]].attributes?.rates:[];
+      return new Map((values||[]).map(x=>[Date.parse(x.start),x.value_inc_vat]));
+    };
+    const buy=prices(false),sales=prices(true);
+    const rates=[...new Set([...buy.values()].filter(Number.isFinite))].sort((a,b)=>a-b);
+    const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    let cheap=0,peak=0,cheapCost=0,peakCost=0,exported=0,revenue=0,fallback=false;
+    for(let t=start;t<end;t+=300000){
+      const input=series[0].get(t),output=series[1].get(t);
+      if(!Number.isFinite(input)||!Number.isFinite(output)||input< -1e-6||output< -1e-6)return null;
+      const key=Math.floor(t/1800000)*1800000;
+      const time=fmt.format(t);
+      const scheduled=from>to?time>=from||time<to:time>=from&&time<to;
+      const recorded=buy.get(key),sale=sales.get(key);
+      if(!Number.isFinite(recorded)||!Number.isFinite(sale))fallback=true;
+      if(!Number.isFinite(recorded)&&(!/^\d\d:\d\d$/.test(from)||!/^\d\d:\d\d$/.test(to)))return null;
+      const price=Number.isFinite(recorded)?recorded:scheduled?low:high;
+      const offPeak=Number.isFinite(recorded)&&rates.length===2?price===rates[0]:scheduled;
+      if(offPeak){cheap+=input;cheapCost+=input*price;}
+      else{peak+=input;peakCost+=input*price;}
+      exported+=output;
+      revenue+=output*(Number.isFinite(sale)?sale:sell);
+    }
+    const charging=eta>0&&eta<=1?exported*low/eta:NaN;
+    return {cheap,peak,cheapCost,peakCost,standing,exported,revenue,charging,
+      profit:revenue-charging,net:cheapCost+peakCost+standing-revenue,fallback};
+  }
+  yesterday(){
+    const now=new Date(),[start,end]=this.yesterdayRange(now);
+    const ids=[this.config.import_meter||'sensor.hanchu_inverter_grid_import_today',
+      this.config.export_meter||'sensor.hanchu_inverter_grid_export_today'];
+    const key=[start,...ids].join('|');
+    if(this.dayKey!==key){this.dayKey=key;this.dayData=null;this.retryAt=0;this.dayBusy=false;}
+    if(!this.dayBusy&&Date.now()>=this.retryAt){
+      this.dayBusy=true;
+      const request={type:'recorder/statistics_during_period',start_time:new Date(start).toISOString(),
+        end_time:new Date(end).toISOString(),statistic_ids:ids,period:'5minute',types:['change']};
+      this._hass.callWS(request).then(data=>{
+        if(this.dayKey!==key)return;
+        this.dayData=this.dailyTotals(data,ids,start,end);
+      }).catch(()=>{if(this.dayKey===key)this.dayData=null;}).finally(()=>{
+        if(this.dayKey!==key)return;
+        this.retryAt=Date.now()+(this.dayData&&!this.dayData.fallback?3600000:300000);
+        this.dayBusy=false;
+        if(this.config.section==='yesterday')this.render();
+      });
+    }
+    const d=this.dayData;
+    if(!d)return this.dayBusy?'Loading grid readings…':'Waiting for complete import and export readings. Retrying automatically.';
+    const energy=x=>this.n(x,2)+' kWh',money=x=>this.pounds(x);
+    return this.rows([['Cheap import',energy(d.cheap)+' · '+money(d.cheapCost)],
+      ['Peak import',energy(d.peak)+' · '+money(d.peakCost)],
+      ['Standing charge',money(d.standing)],['Grid exported',energy(d.exported)],
+      ['Export revenue',money(d.revenue)],['Estimated export profit',money(d.profit)]])+
+      `<div class="surplus">Net electricity cost</div><b class="amount">${money(d.net)}</b>
+      <details><summary>How the totals work</summary>
+      <p>Imports plus the standing charge, less export revenue. Charging is already included in imports.</p>
+      <small>Estimated export profit deducts ${money(d.charging)} for replacing all exports at the configured cheap rate, including losses. Direct solar needs no recharge. ${d.fallback?'Missing prices use configured rates.':'Uses yesterday’s Octopus rates.'} Standing charge and efficiency use current settings. Meter readings can differ from the supplier bill.</small></details>`;
+  }
   chart(rows){
     if(!rows?.length)return '<p>Waiting for a validated hourly forecast.</p>';
     rows=rows.slice(0,24);const max=Math.max(3,...rows.map(r=>Math.max(r.load,r.solar))),step=720/rows.length;
@@ -109,6 +195,11 @@ class BatteryExportCard extends HTMLElement {
       }
     }
 
+    if(section==='yesterday'){
+      const [start]=this.yesterdayRange(new Date());
+      title='Yesterday · '+new Date(start).toLocaleDateString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'long'});
+      body=this.yesterday();
+    }
     if(section==='export_today'){
       title="Today's export";
       const read=id=>{
@@ -122,14 +213,13 @@ class BatteryExportCard extends HTMLElement {
       // Prices are p/kWh. Keep full precision until formatting the result.
       const revenue=energy*rate;
       const cost=efficiency>0 && efficiency<=100?energy*cheap*100/efficiency:NaN;
-      const money=p=>!Number.isFinite(p)?'—':Math.abs(p)<100?this.n(p,2)+'p':
-        (p<0?'−':'')+'£'+this.n(Math.abs(p)/100,2);
+      const money=p=>this.pounds(p/100);
       body=!(energy>=0)?'<p>Daily grid export reading unavailable.</p>':
         this.rows([['Grid exported today',this.n(energy,2)+' kWh'],
           ['Export revenue',money(revenue)],['Estimated net profit',money(revenue-cost)]])+
-        `<small>Includes solar and battery exports. Profit assumes all exported energy is replaced at the cheap rate.</small>
+        `<small>Whole-site meter, including small flows outside scheduled exports. Profit assumes all exported energy is replaced at the cheap rate.</small>
         <details><summary>Charging cost and rates</summary>${this.rows([
-          ['Export rate',this.n(rate,2)+'p/kWh'],['Cheap import',this.n(cheap,3)+'p/kWh'],
+          ['Export rate',money(rate)+'/kWh'],['Cheap import',Number.isFinite(cheap)?'£'+this.n(cheap/100,5)+'/kWh':'—'],
           ['Efficiency',this.n(efficiency,1)+'%'],['Estimated charging cost',money(cost)]])}
         <small>Uses current settings for the whole day. Excludes standing charges and battery wear. Solar sent directly to the grid has no battery charging cost.</small></details>`;
     }

@@ -79,6 +79,14 @@
               "grid_options": {
                 "columns": 12
               }
+            },
+            {
+              "type": "custom:battery-export-card",
+              "section": "yesterday",
+              "entity": "sensor.battery_export_status",
+              "grid_options": {
+                "columns": 12
+              }
             }
           ]
         }

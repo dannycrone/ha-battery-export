@@ -68,3 +68,9 @@ Run the offline display checks with `node tests/cheap_window_card.cjs` and `node
 ## Today's export
 
 The independent export_today card under Power now reads the whole-site daily grid export counter. It accepts an optional export_meter entity override in kWh. Revenue uses the current configured export rate for the whole day. Estimated net profit subtracts cheap replacement energy divided by the controller efficiency, using full precision before displaying pounds or pence. Direct solar, variable prices, battery wear, standing charges and later peak imports can change the actual result. This is a contribution estimate, separate from total household cost.
+
+## Yesterday
+
+The separate yesterday card uses the previous Europe/London calendar day, including UK clock changes. It requests five-minute import and export changes from Recorder and applies matching Octopus previous-day prices when a single import/export pair is available. Two-rate imports are grouped by price. Otherwise the configured cheap window groups the readings. Missing prices fall back to the configured rates, with a note. A missing meter interval withholds the result and triggers a retry. The card accepts import_meter and export_meter overrides in kWh.
+
+Net electricity cost includes the configured standing charge and deducts gross export revenue once. The separate estimated export profit assumes cheap replacement at configured efficiency. All amounts on the two daily cards are in pounds with extra precision for small amounts. Values are rounded independently for display.

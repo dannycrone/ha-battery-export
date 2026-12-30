@@ -87,12 +87,35 @@ function earnings(kwh,rate='12',night='3.327',eta='95'){
 const yesterday=earnings('9.6');
 assert.match(yesterday,/9.60 kWh/);
 assert.match(yesterday,/£1.15/);
-assert.match(yesterday,/81.58p/);
-assert.match(yesterday,/33.62p/);
-assert.match(earnings('0.1'),/0.85p/);
-assert.match(earnings('0'),/0.00p/);
-assert.match(earnings('1','1'),/-2.50p/);
+assert.match(yesterday,/£0.82/);
+assert.match(yesterday,/£0.34/);
+assert.match(earnings('0.1'),/£0.0085/);
+assert.match(earnings('0'),/£0.00/);
+assert.match(earnings('1','1'),/−£0.025/);
 assert.match(earnings('unavailable'),/reading unavailable/);
-assert.doesNotMatch(earnings('5','unknown','unknown','0'),/NaN|Infinity|0.00p/);
+assert.doesNotMatch(earnings('5','unknown','unknown','0'),/NaN|Infinity|£0.00/);
 assert.match(earnings('10','15','5','100'),/£1.00/);
 console.log('Daily export and charging cost tests passed');
+assert.match(earnings('0.1'),/£0\.012</);
+const span=date=>daily.yesterdayRange(new Date(date+'T12:00:00Z'));
+for(const [date,hours] of [['2026-03-30',23],['2026-10-26',25],['2026-12-30',24]]){
+ const [s,e]=span(date);assert.equal((e-s)/3600000,hours);
+}
+const [begin,finish]=span('2026-12-30');
+const states=daily._hass.states;
+for(const [id,state] of Object.entries({night_price:'3.327',day_price:'25.0959',standing_charge:'49.3416',efficiency:'95'})){
+ states['number.battery_export_'+id]={state};
+}
+const times=Array.from({length:288},(_,i)=>begin+i*300000);
+const pair={buy:times.map((start,i)=>({start,change:i===0?96.6:i===100?0.3:0})),sell:times.map((start,i)=>({start,change:i===263?9.6:0}))};
+for(const exp of [true,false]){
+ const rates=times.filter((_,i)=>i%6===0).map((t,i)=>({start:new Date(t).toISOString(),value_inc_vat:exp?0.12:i<11||i===47?0.03327:0.250959}));
+ states['event.octopus_energy_electricity_test_'+(exp?'export_':'')+'previous_day_rates']={attributes:{rates}};
+}
+const calc=()=>daily.dailyTotals(pair,['buy','sell'],begin,finish);
+const totals=calc();
+assert.equal(daily.pounds(totals.net),'£2.63');
+assert.equal(daily.pounds(totals.profit),'£0.82');
+assert.equal(totals.cheap,96.6);assert.equal(totals.peak,0.3);
+pair.buy.pop();assert.equal(calc(),null);
+console.log('Yesterday totals, missing intervals and UK clock changes passed');
