@@ -1,12 +1,12 @@
 /* Small, independently editable Lovelace cards. Dispatch remains in the integration. */
-const BE_SECTIONS=['overview','tonight','power','model_summary','status','battery','reserve','forecast','learning','event','activity','data'];
+const BE_SECTIONS=['overview','tonight','power','export_today','model_summary','status','battery','reserve','forecast','learning','event','activity','data'];
 class BatteryExportCard extends HTMLElement {
   setConfig(config){if(!BE_SECTIONS.includes(config.section||'battery'))throw Error('Unknown battery export section');this.config={entity:'sensor.battery_export_status',...config};if(!this.shadowRoot)this.attachShadow({mode:'open'});}
   static getConfigElement(){return document.createElement('battery-export-card-editor');}
   static getStubConfig(){return {entity:'sensor.battery_export_status',section:'battery'};}
   getCardSize(){return ['forecast','learning','data'].includes(this.config.section)?5:3;}
   getGridOptions(){return {columns:12,min_columns:6,rows:'auto'};}
-  set hass(hass){this._hass=hass;if(this.inputBusy)return;const state=hass.states[this.config.entity];const inputs=['number.battery_export_efficiency','switch.battery_export_enabled','sensor.battery_export_safe_export_kwh','number.battery_export_normal_reserve','time.battery_export_cheap_end'];if(this.lastState===state&&this.lastHass&&inputs.every(id=>this.lastHass.states[id]===hass.states[id])&&Date.now()-this.updated<3000)return;this.lastState=state;this.lastHass=hass;this.updated=Date.now();this.render();}
+  set hass(hass){this._hass=hass;if(this.inputBusy)return;const state=hass.states[this.config.entity];const inputs=[this.config.export_meter||'sensor.hanchu_inverter_grid_export_today','number.battery_export_export_price','number.battery_export_night_price','number.battery_export_efficiency','switch.battery_export_enabled','sensor.battery_export_safe_export_kwh','number.battery_export_normal_reserve','time.battery_export_cheap_end'];if(this.lastState===state&&this.lastHass&&inputs.every(id=>this.lastHass.states[id]===hass.states[id])&&Date.now()-this.updated<3000)return;this.lastState=state;this.lastHass=hass;this.updated=Date.now();this.render();}
   esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   n(v,d=1){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v).toFixed(d):'—';}
   when(v){return v?new Date(typeof v==='number'?v*1000:v).toLocaleString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';}
@@ -109,6 +109,30 @@ class BatteryExportCard extends HTMLElement {
       }
     }
 
+    if(section==='export_today'){
+      title="Today's export";
+      const read=id=>{
+        const value=this._hass.states[id]?.state;
+        return typeof value==='string' && value.trim() && Number.isFinite(Number(value))?Number(value):NaN;
+      };
+      const energy=read(this.config.export_meter||'sensor.hanchu_inverter_grid_export_today');
+      const rate=read('number.battery_export_export_price');
+      const cheap=read('number.battery_export_night_price');
+      const efficiency=read('number.battery_export_efficiency');
+      // Prices are p/kWh. Keep full precision until formatting the result.
+      const revenue=energy*rate;
+      const cost=efficiency>0 && efficiency<=100?energy*cheap*100/efficiency:NaN;
+      const money=p=>!Number.isFinite(p)?'—':Math.abs(p)<100?this.n(p,2)+'p':
+        (p<0?'−':'')+'£'+this.n(Math.abs(p)/100,2);
+      body=!(energy>=0)?'<p>Daily grid export reading unavailable.</p>':
+        this.rows([['Grid exported today',this.n(energy,2)+' kWh'],
+          ['Export revenue',money(revenue)],['Estimated net profit',money(revenue-cost)]])+
+        `<small>Includes solar and battery exports. Profit assumes all exported energy is replaced at the cheap rate.</small>
+        <details><summary>Charging cost and rates</summary>${this.rows([
+          ['Export rate',this.n(rate,2)+'p/kWh'],['Cheap import',this.n(cheap,3)+'p/kWh'],
+          ['Efficiency',this.n(efficiency,1)+'%'],['Estimated charging cost',money(cost)]])}
+        <small>Uses current settings for the whole day. Excludes standing charges and battery wear. Solar sent directly to the grid has no battery charging cost.</small></details>`;
+    }
     if(section==='power'){
       const power=v=>v==null?'-':Math.abs(v)>=1000?this.n(Math.abs(v)/1000)+' kW':this.n(Math.abs(v),0)+' W';
       const battery=t.battery==null?'Battery unavailable':Math.abs(t.battery)<50?'Battery idle':t.battery<0?'Battery supplying home':'Battery charging';

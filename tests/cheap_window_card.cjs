@@ -71,3 +71,28 @@ assert.match(shadow,/2026-12-08/);
 assert.match(shadow,/19.0 °C/);
 assert.equal(view({...cautious,shadow_forecast:observation}),view(cautious));
 console.log('Shadow forecast display and separation passed');
+const daily=new definitions['battery-export-card']();
+daily.setConfig({section:'export_today'});
+const baseStatus={attributes:{},state:'Waiting'};
+function earnings(kwh,rate='12',night='3.327',eta='95'){
+ daily.hass={states:{
+  'sensor.battery_export_status':baseStatus,
+  'sensor.hanchu_inverter_grid_export_today':{state:kwh},
+  'number.battery_export_export_price':{state:rate},
+  'number.battery_export_night_price':{state:night},
+  'number.battery_export_efficiency':{state:eta}
+ }};
+ return daily.shadowRoot.innerHTML;
+}
+const yesterday=earnings('9.6');
+assert.match(yesterday,/9.60 kWh/);
+assert.match(yesterday,/£1.15/);
+assert.match(yesterday,/81.58p/);
+assert.match(yesterday,/33.62p/);
+assert.match(earnings('0.1'),/0.85p/);
+assert.match(earnings('0'),/0.00p/);
+assert.match(earnings('1','1'),/-2.50p/);
+assert.match(earnings('unavailable'),/reading unavailable/);
+assert.doesNotMatch(earnings('5','unknown','unknown','0'),/NaN|Infinity|0.00p/);
+assert.match(earnings('10','15','5','100'),/£1.00/);
+console.log('Daily export and charging cost tests passed');

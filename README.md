@@ -64,3 +64,7 @@ The potential AC figure uses the safe-export sensor. It deducts the reaction buf
 Run the offline display checks with `node tests/cheap_window_card.cjs` and `node tests/dashboard_setup.cjs`.
 
 [Hybrid shadow forecast](SHADOW.md) describes the optional read-only challenger, evidence collection and offline replay. The observer never supplies dispatch inputs.
+
+## Today's export
+
+The independent export_today card under Power now reads the whole-site daily grid export counter. It accepts an optional export_meter entity override in kWh. Revenue uses the current configured export rate for the whole day. Estimated net profit subtracts cheap replacement energy divided by the controller efficiency, using full precision before displaying pounds or pence. Direct solar, variable prices, battery wear, standing charges and later peak imports can change the actual result. This is a contribution estimate, separate from total household cost.
